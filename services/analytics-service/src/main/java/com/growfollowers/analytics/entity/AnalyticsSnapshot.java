@@ -1,0 +1,169 @@
+
+package com.growfollowers.analytics.entity;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "analytics_snapshots")
+public class AnalyticsSnapshot {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private Long userId;
+
+    @Column(nullable = false)
+    private Long socialAccountId;
+
+    @Column(nullable = false, length = 30)
+    private String platform;
+
+    @Column(nullable = false)
+    private Long followers;
+
+    @Column(nullable = false)
+    private Long following;
+
+    @Column(nullable = false)
+    private Long totalPosts;
+
+    @Column(nullable = false)
+    private Long totalLikes;
+
+    @Column(nullable = false)
+    private Long totalComments;
+
+    @Column(nullable = false)
+    private Long totalShares;
+
+    @Column(nullable = false)
+    private Long totalViews;
+
+    @Column(nullable = false)
+    private LocalDateTime recordedAt;
+
+    public AnalyticsSnapshot() {
+    }
+
+    public AnalyticsSnapshot(
+            Long userId,
+            Long socialAccountId,
+            String platform,
+            Long followers,
+            Long following,
+            Long totalPosts,
+            Long totalLikes,
+            Long totalComments,
+            Long totalShares,
+            Long totalViews) {
+
+        this.userId = userId;
+        this.socialAccountId = socialAccountId;
+        this.platform = platform;
+        this.followers = followers;
+        this.following = following;
+        this.totalPosts = totalPosts;
+        this.totalLikes = totalLikes;
+        this.totalComments = totalComments;
+        this.totalShares = totalShares;
+        this.totalViews = totalViews;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        if (recordedAt == null) {
+            recordedAt = LocalDateTime.now();
+        }
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
+    }
+
+    public Long getSocialAccountId() {
+        return socialAccountId;
+    }
+
+    public void setSocialAccountId(Long socialAccountId) {
+        this.socialAccountId = socialAccountId;
+    }
+
+    public String getPlatform() {
+        return platform;
+    }
+
+    public void setPlatform(String platform) {
+        this.platform = platform;
+    }
+
+    public Long getFollowers() {
+        return followers;
+    }
+
+    public void setFollowers(Long followers) {
+        this.followers = followers;
+    }
+
+    public Long getFollowing() {
+        return following;
+    }
+
+    public void setFollowing(Long following) {
+        this.following = following;
+    }
+
+    public Long getTotalPosts() {
+        return totalPosts;
+    }
+
+    public void setTotalPosts(Long totalPosts) {
+        this.totalPosts = totalPosts;
+    }
+
+    public Long getTotalLikes() {
+        return totalLikes;
+    }
+
+    public void setTotalLikes(Long totalLikes) {
+        this.totalLikes = totalLikes;
+    }
+
+    public Long getTotalComments() {
+        return totalComments;
+    }
+
+    public void setTotalComments(Long totalComments) {
+        this.totalComments = totalComments;
+    }
+
+    public Long getTotalShares() {
+        return totalShares;
+    }
+
+    public void setTotalShares(Long totalShares) {
+        this.totalShares = totalShares;
+    }
+
+    public Long getTotalViews() {
+        return totalViews;
+    }
+
+    public void setTotalViews(Long totalViews) {
+        this.totalViews = totalViews;
+    }
+
+    public LocalDateTime getRecordedAt() {
+        return recordedAt;
+    }
+}

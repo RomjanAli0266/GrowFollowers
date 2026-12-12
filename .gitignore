@@ -1,0 +1,25 @@
+# Docker environment secrets
+docker/.env
+
+# Maven build output
+**/target/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+out/
+
+# Logs
+*.log
+
+# Windows temporary files
+Thumbs.db
+Desktop.ini
+
+# Environment and local configuration
+.env
+.env.*
+!.env.example
+
+# Operating system files
+.DS_Store
