@@ -248,11 +248,11 @@ The Docker environment runs seven containers:
 ### 1. Clone the Repository
 
 ```powershell
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/RomjanAli0266/GrowFollowers.git
 cd GrowFollowers
 ```
 
-Replace `YOUR_GITHUB_REPOSITORY_URL` with your actual GitHub repository URL.
+Replace `https://github.com/RomjanAli0266/GrowFollowers.git` with your actual GitHub repository URL.
 
 ### 2. Configure Environment Variables
 
