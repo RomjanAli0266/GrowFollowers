@@ -173,11 +173,11 @@ The API Gateway uses Eureka service discovery and Spring Cloud LoadBalancer to l
 
 Service destinations:
 
-```properties
+
 lb://USER-SERVICE
 lb://SOCIAL-MEDIA-SERVICE
 lb://ANALYTICS-SERVICE
-```
+
 
 Requests are routed to the appropriate registered service instead of relying on hardcoded service addresses.
 

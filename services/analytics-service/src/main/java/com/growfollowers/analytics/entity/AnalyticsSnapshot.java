@@ -21,25 +21,19 @@ public class AnalyticsSnapshot {
     @Column(nullable = false, length = 30)
     private String platform;
 
-    @Column(nullable = false)
+    // Nullable because some platforms do not provide every metric.
     private Long followers;
 
-    @Column(nullable = false)
     private Long following;
 
-    @Column(nullable = false)
     private Long totalPosts;
 
-    @Column(nullable = false)
     private Long totalLikes;
 
-    @Column(nullable = false)
     private Long totalComments;
 
-    @Column(nullable = false)
     private Long totalShares;
 
-    @Column(nullable = false)
     private Long totalViews;
 
     @Column(nullable = false)

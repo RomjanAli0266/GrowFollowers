@@ -2,7 +2,6 @@ package com.growfollowers.analytics.config;
 
 import com.growfollowers.analytics.security.JwtAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
-
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -10,8 +9,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 public class SecurityConfig {
@@ -19,14 +18,15 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     public SecurityConfig(
-            JwtAuthenticationFilter jwtAuthenticationFilter) {
-
+            JwtAuthenticationFilter jwtAuthenticationFilter
+    ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+            HttpSecurity http
+    ) throws Exception {
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -42,19 +42,22 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
 
-                        // Public read-only monitoring endpoints
+                        // Public monitoring endpoints
                         .requestMatchers(
                                 "/actuator/health",
                                 "/actuator/health/**",
                                 "/actuator/info",
                                 "/actuator/metrics",
                                 "/actuator/metrics/**"
-                        )
-                        .permitAll()
+                        ).permitAll()
 
-                        // All other endpoints require JWT
-                        .anyRequest()
-                        .authenticated()
+                        // Only ADMIN can trigger global cleanup
+                        .requestMatchers(
+                                "/api/analytics/retention/**"
+                        ).hasRole("ADMIN")
+
+                        // All other endpoints require authentication
+                        .anyRequest().authenticated()
                 )
 
                 .exceptionHandling(exception ->

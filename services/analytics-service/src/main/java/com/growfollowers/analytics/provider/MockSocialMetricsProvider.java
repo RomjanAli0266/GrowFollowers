@@ -35,25 +35,22 @@ public class MockSocialMetricsProvider implements SocialMetricsProvider {
         if ("YOUTUBE".equalsIgnoreCase(platform)) {
 
             return new SocialMetrics(
-                    1800L,
-                    250L,
-                    135L,
-                    15000L,
-                    850L,
-                    300L,
-                    45000L
+                    1800L, 250L, 135L,
+                    15000L, 850L, 300L, 45000L
             );
 
         } else if ("INSTAGRAM".equalsIgnoreCase(platform)) {
 
             return new SocialMetrics(
-                    2500L,
-                    400L,
-                    180L,
-                    15000L,
-                    850L,
-                    300L,
-                    45000L
+                    2500L, 400L, 180L,
+                    15000L, 850L, 300L, 45000L
+            );
+
+        } else if ("FACEBOOK".equalsIgnoreCase(platform)) {
+
+            return new SocialMetrics(
+                    3200L, 520L, 210L,
+                    20000L, 1200L, 450L, 60000L
             );
         }
 

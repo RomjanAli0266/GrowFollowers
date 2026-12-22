@@ -1,6 +1,7 @@
 
 package com.growfollowers.socialmedia.security;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -64,5 +65,24 @@ public class InternalApiKeyFilter extends OncePerRequestFilter {
                 .setAuthentication(authentication);
 
         filterChain.doFilter(request, response);
+    }
+
+    @PostConstruct
+    public void verifyInternalApiKeyConfiguration() {
+        try {
+            String fingerprint = java.util.HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256")
+                            .digest(configuredApiKey.getBytes(StandardCharsets.UTF_8))
+            ).substring(0, 12);
+
+            System.out.println(
+                    "[INTERNAL AUTH] Social Media key length: "
+                            + configuredApiKey.length()
+                            + ", fingerprint: " + fingerprint
+            );
+
+        } catch (Exception exception) {
+            throw new IllegalStateException("Could not verify internal API key", exception);
+        }
     }
 }

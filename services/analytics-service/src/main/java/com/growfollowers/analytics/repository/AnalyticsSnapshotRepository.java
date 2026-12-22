@@ -87,10 +87,7 @@ public interface AnalyticsSnapshotRepository
 
     @Modifying
     @Transactional
-    @Query("""
-        DELETE FROM AnalyticsSnapshot a
-        WHERE a.recordedAt < :cutoffDate
-        """)
+    @Query("DELETE FROM AnalyticsSnapshot a WHERE a.recordedAt < :cutoffDate")
     int deleteSnapshotsOlderThan(
             @Param("cutoffDate") LocalDateTime cutoffDate
     );

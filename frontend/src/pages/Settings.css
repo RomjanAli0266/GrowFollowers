@@ -1,0 +1,277 @@
+
+/* =================================
+   GROWFOLLOWERS SETTINGS PAGE
+================================= */
+
+.settings-page {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 35px;
+  background: #08090d;
+  color: #f8fafc;
+  font-family: "DM Sans", Arial, sans-serif;
+  overflow-x: hidden;
+}
+
+/* PAGE HEADER */
+
+.settings-page header {
+  margin-bottom: 30px;
+}
+
+.settings-page header h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.settings-page header p {
+  margin: 0;
+  color: #9ca3af;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* SETTINGS SECTIONS */
+
+.settings-section {
+  width: 100%;
+  min-width: 0;
+  padding: 25px;
+  margin-bottom: 20px;
+  background: #151720;
+  border: 1px solid #272a36;
+  border-radius: 14px;
+  transition: border-color 0.2s ease;
+}
+
+.settings-section:hover {
+  border-color: #49415f;
+}
+
+.settings-section h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 19px;
+  margin: 0 0 15px;
+  color: #f8fafc;
+}
+
+.settings-section h2 svg {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  color: #a78bfa;
+}
+
+.settings-section p {
+  margin: 10px 0;
+  color: #9ca3af;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+/* LABELS */
+
+.settings-section label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* SELECT DROPDOWN */
+
+.settings-section select {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  margin-top: 10px;
+  border: 1px solid #363344;
+  border-radius: 8px;
+  background: #0d0f16;
+  color: #f8fafc;
+  font-size: 14px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.settings-section select:focus {
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+}
+
+.settings-section select option {
+  background: #151720;
+  color: #f8fafc;
+}
+
+/* TEXT INPUTS */
+
+.settings-section input:not([type="checkbox"]) {
+  width: 100%;
+  max-width: 420px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  margin-top: 10px;
+  border: 1px solid #363344;
+  border-radius: 8px;
+  background: #0d0f16;
+  color: #f8fafc;
+  font-size: 14px;
+  outline: none;
+}
+
+.settings-section input:not([type="checkbox"]):focus {
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+}
+
+/* CHECKBOXES */
+
+.settings-section input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  accent-color: #8b5cf6;
+  cursor: pointer;
+}
+
+/* BUTTONS */
+
+.settings-section button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 17px;
+  margin-top: 15px;
+  border: 1px solid #8b5cf6;
+  border-radius: 8px;
+  background: #8b5cf6;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.settings-section button:hover {
+  background: #7c3aed;
+  border-color: #7c3aed;
+}
+
+.settings-section button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* FOCUS ACCESSIBILITY */
+
+.settings-section button:focus-visible,
+.settings-section select:focus-visible,
+.settings-section input:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 3px;
+}
+
+/* TABLET */
+
+@media (max-width: 1100px) {
+  .settings-page {
+    padding: 28px;
+  }
+}
+
+/* COMPACT SCREENS */
+
+@media (max-width: 800px) {
+  .settings-page {
+    padding: 24px 20px;
+  }
+
+  .settings-section {
+    padding: 22px;
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .settings-page {
+    padding: 20px 14px;
+  }
+
+  .settings-page header {
+    margin-bottom: 22px;
+  }
+
+  .settings-page header h1 {
+    font-size: 24px;
+  }
+
+  .settings-page header p {
+    font-size: 13px;
+  }
+
+  .settings-section {
+    padding: 19px 16px;
+    margin-bottom: 15px;
+    border-radius: 12px;
+  }
+
+  .settings-section h2 {
+    font-size: 17px;
+  }
+
+  .settings-section p {
+    font-size: 13px;
+  }
+
+  .settings-section select {
+    max-width: 100%;
+  }
+
+  .settings-section input:not([type="checkbox"]) {
+    max-width: 100%;
+  }
+
+  .settings-section button {
+    max-width: 100%;
+  }
+}
+
+/* VERY SMALL SCREENS */
+
+@media (max-width: 360px) {
+  .settings-page {
+    padding: 16px 10px;
+  }
+
+  .settings-section {
+    padding: 16px 13px;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-section {
+    transition: none;
+  }
+}

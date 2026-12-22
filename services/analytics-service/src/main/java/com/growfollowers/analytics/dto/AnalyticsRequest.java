@@ -3,43 +3,36 @@ package com.growfollowers.analytics.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
-import jakarta.validation.constraints.NotEmpty;
 
 public class AnalyticsRequest {
 
     @NotNull(message = "Social account ID is required")
-    @PositiveOrZero(message = "Social account ID must be positive")
+    @Positive(message = "Social account ID must be positive")
     private Long socialAccountId;
 
     @NotBlank(message = "Platform is required")
     private String platform;
 
-    @NotNull(message = "Followers count is required")
     @PositiveOrZero(message = "Followers cannot be negative")
     private Long followers;
 
-    @NotNull(message = "Following count is required")
     @PositiveOrZero(message = "Following cannot be negative")
     private Long following;
 
-    @NotNull(message = "Total posts is required")
     @PositiveOrZero(message = "Total posts cannot be negative")
     private Long totalPosts;
 
-    @NotNull(message = "Total likes is required")
     @PositiveOrZero(message = "Total likes cannot be negative")
     private Long totalLikes;
 
-    @NotNull(message = "Total comments is required")
     @PositiveOrZero(message = "Total comments cannot be negative")
     private Long totalComments;
 
-    @NotNull(message = "Total shares is required")
     @PositiveOrZero(message = "Total shares cannot be negative")
     private Long totalShares;
 
-    @NotNull(message = "Total views is required")
     @PositiveOrZero(message = "Total views cannot be negative")
     private Long totalViews;
 

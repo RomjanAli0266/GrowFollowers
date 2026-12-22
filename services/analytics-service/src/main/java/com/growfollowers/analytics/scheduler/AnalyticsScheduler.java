@@ -14,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -107,8 +108,11 @@ public class AnalyticsScheduler {
                             && isMetricsUnchanged(
                             latestSnapshot.get(),
                             metrics
-                    )) {
-
+                    )
+                            && Duration.between(
+                            latestSnapshot.get().getRecordedAt(),
+                            LocalDateTime.now()
+                    ).toHours() < 24) {
                         skippedSnapshots++;
 
                         logger.info(

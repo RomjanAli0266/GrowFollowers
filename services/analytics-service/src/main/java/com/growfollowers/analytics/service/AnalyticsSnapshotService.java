@@ -1,3 +1,4 @@
+
 package com.growfollowers.analytics.service;
 
 import com.growfollowers.analytics.client.SocialAccountClient;
@@ -16,19 +17,44 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class AnalyticsSnapshotService {
 
     private final AnalyticsSnapshotRepository repository;
     private final SocialAccountClient socialAccountClient;
+    private final ScheduledAnalyticsService scheduledAnalyticsService;
 
     public AnalyticsSnapshotService(
             AnalyticsSnapshotRepository repository,
-            SocialAccountClient socialAccountClient) {
+            SocialAccountClient socialAccountClient,
+            ScheduledAnalyticsService scheduledAnalyticsService) {
 
         this.repository = repository;
         this.socialAccountClient = socialAccountClient;
+        this.scheduledAnalyticsService = scheduledAnalyticsService;
+    }
+
+    private List<AnalyticsSnapshot> getConnectedUserSnapshots(Long userId) {
+
+        Set<Long> connectedAccountIds =
+                scheduledAnalyticsService.getConnectedAccounts()
+                        .stream()
+                        .filter(account -> userId.equals(account.getUserId()))
+                        .filter(account -> account.getId() != null)
+                        .filter(account ->
+                                "CONNECTED".equalsIgnoreCase(account.getStatus()))
+                        .map(SocialAccountResponse::getId)
+                        .collect(Collectors.toSet());
+
+        return repository.findByUserIdOrderByRecordedAtDesc(userId)
+                .stream()
+                .filter(snapshot ->
+                        connectedAccountIds.contains(snapshot.getSocialAccountId()))
+                .toList();
     }
 
     public AnalyticsSnapshot saveSnapshot(
@@ -93,11 +119,9 @@ public class AnalyticsSnapshotService {
             Long userId,
             Long socialAccountId) {
 
-        return repository
-                .findByUserIdAndSocialAccountIdOrderByRecordedAtDesc(
-                        userId,
-                        socialAccountId
-                );
+        return repository.findByUserIdAndSocialAccountIdOrderByRecordedAtDesc(
+                userId, socialAccountId
+        );
     }
 
     public List<AnalyticsSnapshot> getPlatformAnalytics(
@@ -105,53 +129,35 @@ public class AnalyticsSnapshotService {
             String platform) {
 
         return repository.findByUserIdAndPlatform(
-                userId,
-                platform.trim().toUpperCase()
+                userId, platform.trim().toUpperCase()
         );
     }
 
-    // Summary uses only the latest snapshot for each account.
     public AnalyticsSummaryResponse getAnalyticsSummary(Long userId) {
 
         List<AnalyticsSnapshot> snapshots =
-                repository.findByUserIdOrderByRecordedAtDesc(userId);
+                getConnectedUserSnapshots(userId);
 
         Map<Long, AnalyticsSnapshot> latestByAccount =
                 new LinkedHashMap<>();
 
         for (AnalyticsSnapshot snapshot : snapshots) {
             latestByAccount.putIfAbsent(
-                    snapshot.getSocialAccountId(),
-                    snapshot
+                    snapshot.getSocialAccountId(), snapshot
             );
         }
 
-        long totalFollowers = 0;
-        long totalFollowing = 0;
-        long totalPosts = 0;
-        long totalLikes = 0;
-        long totalComments = 0;
-        long totalShares = 0;
-        long totalViews = 0;
-
-        for (AnalyticsSnapshot snapshot : latestByAccount.values()) {
-            totalFollowers += snapshot.getFollowers();
-            totalFollowing += snapshot.getFollowing();
-            totalPosts += snapshot.getTotalPosts();
-            totalLikes += snapshot.getTotalLikes();
-            totalComments += snapshot.getTotalComments();
-            totalShares += snapshot.getTotalShares();
-            totalViews += snapshot.getTotalViews();
-        }
+        List<AnalyticsSnapshot> latest =
+                new ArrayList<>(latestByAccount.values());
 
         return new AnalyticsSummaryResponse(
-                totalFollowers,
-                totalFollowing,
-                totalPosts,
-                totalLikes,
-                totalComments,
-                totalShares,
-                totalViews,
+                sumMetric(latest, AnalyticsSnapshot::getFollowers),
+                sumMetric(latest, AnalyticsSnapshot::getFollowing),
+                sumMetric(latest, AnalyticsSnapshot::getTotalPosts),
+                sumMetric(latest, AnalyticsSnapshot::getTotalLikes),
+                sumMetric(latest, AnalyticsSnapshot::getTotalComments),
+                sumMetric(latest, AnalyticsSnapshot::getTotalShares),
+                sumMetric(latest, AnalyticsSnapshot::getTotalViews),
                 (long) latestByAccount.size()
         );
     }
@@ -160,11 +166,9 @@ public class AnalyticsSnapshotService {
             Long userId,
             Long socialAccountId) {
 
-        return repository
-                .findByUserIdAndSocialAccountIdOrderByRecordedAtAsc(
-                        userId,
-                        socialAccountId
-                );
+        return repository.findByUserIdAndSocialAccountIdOrderByRecordedAtAsc(
+                userId, socialAccountId
+        );
     }
 
     public FollowerGrowthResponse getFollowerGrowth(
@@ -172,91 +176,55 @@ public class AnalyticsSnapshotService {
             Long socialAccountId) {
 
         List<AnalyticsSnapshot> snapshots =
-                repository
-                        .findByUserIdAndSocialAccountIdOrderByRecordedAtAsc(
-                                userId,
-                                socialAccountId
-                        );
+                repository.findByUserIdAndSocialAccountIdOrderByRecordedAtAsc(
+                        userId, socialAccountId
+                );
 
-        if (snapshots.isEmpty()) {
+        List<AnalyticsSnapshot> availableSnapshots = snapshots.stream()
+                .filter(snapshot -> snapshot.getFollowers() != null)
+                .toList();
+
+        if (availableSnapshots.isEmpty()) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
-                    "No analytics history found for this account"
+                    "Follower metrics are not available for this account"
             );
         }
 
         AnalyticsSnapshot latest =
-                snapshots.get(snapshots.size() - 1);
+                availableSnapshots.get(availableSnapshots.size() - 1);
 
         long currentFollowers = latest.getFollowers();
 
-        long previousFollowers = snapshots.size() > 1
-                ? snapshots.get(snapshots.size() - 2).getFollowers()
+        long previousFollowers = availableSnapshots.size() > 1
+                ? availableSnapshots.get(availableSnapshots.size() - 2)
+                .getFollowers()
                 : currentFollowers;
 
-        long followerIncrease = currentFollowers - previousFollowers;
+        long increase = currentFollowers - previousFollowers;
 
-        double growthPercentage = previousFollowers == 0
+        double percentage = previousFollowers == 0
                 ? 0.0
-                : (followerIncrease * 100.0) / previousFollowers;
+                : (increase * 100.0) / previousFollowers;
 
         return new FollowerGrowthResponse(
                 socialAccountId,
                 previousFollowers,
                 currentFollowers,
-                followerIncrease,
-                Math.round(growthPercentage * 100.0) / 100.0
+                increase,
+                Math.round(percentage * 100.0) / 100.0
         );
     }
 
-
-
-
-    public List<PlatformComparisonResponse> getPlatformComparison(Long userId) {
+    public List<PlatformComparisonResponse> getPlatformComparison(
+            Long userId) {
 
         List<AnalyticsSnapshot> snapshots =
-                repository.findByUserIdOrderByRecordedAtDesc(userId);
-
-        Map<String, AnalyticsSnapshot> latestByPlatform =
-                new LinkedHashMap<>();
-
-        for (AnalyticsSnapshot snapshot : snapshots) {
-            latestByPlatform.putIfAbsent(
-                    snapshot.getPlatform(),
-                    snapshot
-            );
-        }
-
-        List<PlatformComparisonResponse> comparison = new ArrayList<>();
-
-        for (AnalyticsSnapshot snapshot : latestByPlatform.values()) {
-            comparison.add(new PlatformComparisonResponse(
-                    snapshot.getPlatform(),
-                    snapshot.getFollowers(),
-                    snapshot.getFollowing(),
-                    snapshot.getTotalPosts(),
-                    snapshot.getTotalLikes(),
-                    snapshot.getTotalComments(),
-                    snapshot.getTotalShares(),
-                    snapshot.getTotalViews(),
-                    snapshot.getRecordedAt()
-            ));
-        }
-
-        return comparison;
-    }
-
-
-
-    public AnalyticsDashboardResponse getAnalyticsDashboard(Long userId) {
-
-        List<AnalyticsSnapshot> snapshots =
-                repository.findByUserIdOrderByRecordedAtDesc(userId);
+                getConnectedUserSnapshots(userId);
 
         Map<Long, AnalyticsSnapshot> latestByAccount =
                 new LinkedHashMap<>();
 
-        // Get latest snapshot for each social account
         for (AnalyticsSnapshot snapshot : snapshots) {
             latestByAccount.putIfAbsent(
                     snapshot.getSocialAccountId(),
@@ -264,43 +232,87 @@ public class AnalyticsSnapshotService {
             );
         }
 
-        long totalFollowers = 0;
-        long totalLikes = 0;
-        long totalViews = 0;
-
-        String bestPlatform = null;
-        long bestFollowers = 0;
-
-        // Aggregate metrics by platform
-        Map<String, long[]> platformStats = new LinkedHashMap<>();
+        Map<String, List<AnalyticsSnapshot>> platformAccounts =
+                new LinkedHashMap<>();
 
         for (AnalyticsSnapshot snapshot : latestByAccount.values()) {
-
-            totalFollowers += snapshot.getFollowers();
-            totalLikes += snapshot.getTotalLikes();
-            totalViews += snapshot.getTotalViews();
-
-            if (bestPlatform == null ||
-                    snapshot.getFollowers() > bestFollowers) {
-
-                bestFollowers = snapshot.getFollowers();
-                bestPlatform = snapshot.getPlatform();
-            }
-
-            long[] stats = platformStats.computeIfAbsent(
+            platformAccounts.computeIfAbsent(
                     snapshot.getPlatform(),
-                    key -> new long[4]
-            );
-
-            stats[0]++; // Account count
-            stats[1] += snapshot.getFollowers();
-            stats[2] += snapshot.getTotalLikes();
-            stats[3] += snapshot.getTotalViews();
+                    key -> new ArrayList<>()
+            ).add(snapshot);
         }
 
-        // Account-wise performance
+        List<PlatformComparisonResponse> comparison =
+                new ArrayList<>();
+
+        for (Map.Entry<String, List<AnalyticsSnapshot>> entry
+                : platformAccounts.entrySet()) {
+
+            List<AnalyticsSnapshot> accounts = entry.getValue();
+
+            LocalDateTime latestRecordedAt = accounts.stream()
+                    .map(AnalyticsSnapshot::getRecordedAt)
+                    .filter(java.util.Objects::nonNull)
+                    .max(LocalDateTime::compareTo)
+                    .orElse(null);
+
+            comparison.add(new PlatformComparisonResponse(
+                    entry.getKey(),
+                    sumMetric(accounts, AnalyticsSnapshot::getFollowers),
+                    sumMetric(accounts, AnalyticsSnapshot::getFollowing),
+                    sumMetric(accounts, AnalyticsSnapshot::getTotalPosts),
+                    sumMetric(accounts, AnalyticsSnapshot::getTotalLikes),
+                    sumMetric(accounts, AnalyticsSnapshot::getTotalComments),
+                    sumMetric(accounts, AnalyticsSnapshot::getTotalShares),
+                    sumMetric(accounts, AnalyticsSnapshot::getTotalViews),
+                    latestRecordedAt
+            ));
+        }
+
+        return comparison;
+    }
+
+    public AnalyticsDashboardResponse getAnalyticsDashboard(Long userId) {
+
+        List<AnalyticsSnapshot> snapshots =
+                getConnectedUserSnapshots(userId);
+
+        Map<Long, AnalyticsSnapshot> latestByAccount =
+                new LinkedHashMap<>();
+
+        for (AnalyticsSnapshot snapshot : snapshots) {
+            latestByAccount.putIfAbsent(
+                    snapshot.getSocialAccountId(), snapshot
+            );
+        }
+
+        List<AnalyticsSnapshot> latest =
+                new ArrayList<>(latestByAccount.values());
+
+        String bestPlatform = null;
+        Long bestFollowers = null;
+
+        Map<String, List<AnalyticsSnapshot>> platformAccounts =
+                new LinkedHashMap<>();
+
+        for (AnalyticsSnapshot snapshot : latest) {
+
+            platformAccounts.computeIfAbsent(
+                    snapshot.getPlatform(),
+                    key -> new ArrayList<>()
+            ).add(snapshot);
+
+            Long followers = snapshot.getFollowers();
+
+            if (followers != null &&
+                    (bestFollowers == null || followers > bestFollowers)) {
+                bestFollowers = followers;
+                bestPlatform = snapshot.getPlatform();
+            }
+        }
+
         List<AccountPerformanceResponse> accountPerformances =
-                latestByAccount.values().stream()
+                latest.stream()
                         .map(snapshot -> new AccountPerformanceResponse(
                                 snapshot.getSocialAccountId(),
                                 snapshot.getPlatform(),
@@ -311,23 +323,26 @@ public class AnalyticsSnapshotService {
                         ))
                         .toList();
 
-        // Platform-wise performance
         List<PlatformPerformanceResponse> platformPerformances =
-                platformStats.entrySet().stream()
-                        .map(entry -> new PlatformPerformanceResponse(
-                                entry.getKey(),
-                                platformStats.get(entry.getKey())[0],
-                                platformStats.get(entry.getKey())[1],
-                                platformStats.get(entry.getKey())[2],
-                                platformStats.get(entry.getKey())[3]
-                        ))
+                platformAccounts.entrySet().stream()
+                        .map(entry -> {
+                            List<AnalyticsSnapshot> accounts = entry.getValue();
+
+                            return new PlatformPerformanceResponse(
+                                    entry.getKey(),
+                                    (long) accounts.size(),
+                                    sumMetric(accounts, AnalyticsSnapshot::getFollowers),
+                                    sumMetric(accounts, AnalyticsSnapshot::getTotalLikes),
+                                    sumMetric(accounts, AnalyticsSnapshot::getTotalViews)
+                            );
+                        })
                         .toList();
 
         return new AnalyticsDashboardResponse(
                 (long) latestByAccount.size(),
-                totalFollowers,
-                totalLikes,
-                totalViews,
+                sumMetric(latest, AnalyticsSnapshot::getFollowers),
+                sumMetric(latest, AnalyticsSnapshot::getTotalLikes),
+                sumMetric(latest, AnalyticsSnapshot::getTotalViews),
                 bestPlatform,
                 bestFollowers,
                 accountPerformances,
@@ -340,17 +355,10 @@ public class AnalyticsSnapshotService {
             LocalDateTime startDate,
             LocalDateTime endDate) {
 
-        if (startDate.isAfter(endDate)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Start date must be before or equal to end date"
-            );
-        }
+        validateDateRange(startDate, endDate);
 
         return repository.findByUserIdAndRecordedAtBetweenOrderByRecordedAtAsc(
-                userId,
-                startDate,
-                endDate
+                userId, startDate, endDate
         );
     }
 
@@ -360,29 +368,24 @@ public class AnalyticsSnapshotService {
             LocalDateTime startDate,
             LocalDateTime endDate) {
 
-        if (startDate.isAfter(endDate)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Start date must be before or equal to end date"
-            );
-        }
+        validateDateRange(startDate, endDate);
 
         List<AnalyticsSnapshot> snapshots =
                 repository.findByUserIdAndSocialAccountIdOrderByRecordedAtAsc(
-                        userId,
-                        socialAccountId
+                        userId, socialAccountId
                 );
 
         List<AnalyticsSnapshot> periodSnapshots = snapshots.stream()
                 .filter(snapshot ->
                         !snapshot.getRecordedAt().isBefore(startDate)
                                 && !snapshot.getRecordedAt().isAfter(endDate))
+                .filter(snapshot -> snapshot.getFollowers() != null)
                 .toList();
 
         if (periodSnapshots.size() < 2) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
-                    "At least two snapshots are required for period growth calculation"
+                    "At least two snapshots with follower metrics are required"
             );
         }
 
@@ -393,11 +396,11 @@ public class AnalyticsSnapshotService {
         long startingFollowers = first.getFollowers();
         long endingFollowers = last.getFollowers();
 
-        long followerIncrease = endingFollowers - startingFollowers;
+        long increase = endingFollowers - startingFollowers;
 
-        double growthPercentage = startingFollowers == 0
+        double percentage = startingFollowers == 0
                 ? 0.0
-                : (followerIncrease * 100.0) / startingFollowers;
+                : (increase * 100.0) / startingFollowers;
 
         return new PeriodGrowthResponse(
                 socialAccountId,
@@ -406,8 +409,8 @@ public class AnalyticsSnapshotService {
                 endDate,
                 startingFollowers,
                 endingFollowers,
-                followerIncrease,
-                Math.round(growthPercentage * 100.0) / 100.0
+                increase,
+                Math.round(percentage * 100.0) / 100.0
         );
     }
 
@@ -416,14 +419,9 @@ public class AnalyticsSnapshotService {
             Long socialAccountId,
             LocalDateTime startDate,
             LocalDateTime endDate,
-            Pageable pageable
-    ) {
-        if (startDate.isAfter(endDate)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Start date must be before or equal to end date"
-            );
-        }
+            Pageable pageable) {
+
+        validateDateRange(startDate, endDate);
 
         Page<AnalyticsSnapshot> snapshots =
                 repository.findByUserIdAndSocialAccountIdAndRecordedAtBetweenOrderByRecordedAtAsc(
@@ -444,5 +442,34 @@ public class AnalyticsSnapshotService {
         ));
     }
 
+    private void validateDateRange(
+            LocalDateTime startDate,
+            LocalDateTime endDate) {
 
+        if (startDate.isAfter(endDate)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Start date must be before or equal to end date"
+            );
+        }
+    }
+
+    private Long sumMetric(
+            List<AnalyticsSnapshot> snapshots,
+            Function<AnalyticsSnapshot, Long> metricGetter) {
+
+        long total = 0;
+        boolean hasValue = false;
+
+        for (AnalyticsSnapshot snapshot : snapshots) {
+            Long value = metricGetter.apply(snapshot);
+
+            if (value != null) {
+                total += value;
+                hasValue = true;
+            }
+        }
+
+        return hasValue ? total : null;
+    }
 }

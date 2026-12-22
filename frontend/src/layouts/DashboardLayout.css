@@ -1,0 +1,243 @@
+
+/* =================================
+   GROWFOLLOWERS PREMIUM DASHBOARD
+================================= */
+
+.dashboard-layout {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  background: #08090d;
+  color: #f8fafc;
+  font-family: "DM Sans", Arial, sans-serif;
+  overflow-x: clip;
+}
+
+/* SIDEBAR */
+
+.dashboard-layout .dashboard-sidebar {
+  width: 250px;
+  min-height: 100vh;
+  background: #0d0f16 !important;
+  border-right: 1px solid #272a36;
+  padding: 25px 18px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 10;
+  overflow-y: auto;
+}
+
+/* BRAND */
+
+.dashboard-layout .dashboard-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 5px 8px 35px;
+  color: #f8fafc;
+  font-family: "Outfit", sans-serif;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+
+.dashboard-layout .dashboard-brand svg {
+  color: #8b5cf6;
+  flex-shrink: 0;
+}
+
+/* NAVIGATION */
+
+.dashboard-layout .dashboard-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dashboard-layout .dashboard-nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 13px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #9ca3af;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.dashboard-layout .dashboard-nav a svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  color: #9ca3af;
+}
+
+.dashboard-layout .dashboard-nav a:hover {
+  background: #202334;
+  color: #ffffff;
+}
+
+.dashboard-layout .dashboard-nav a:hover svg {
+  color: #c4b5fd;
+}
+
+/* ACTIVE NAVIGATION */
+
+.dashboard-layout .dashboard-nav a.active {
+  background: #312e81;
+  color: #ffffff;
+  border-color: #4c438e;
+  font-weight: 700;
+}
+
+.dashboard-layout .dashboard-nav a.active svg {
+  color: #c4b5fd;
+}
+
+/* KEYBOARD ACCESSIBILITY */
+
+.dashboard-layout .dashboard-nav a:focus-visible,
+.dashboard-layout .dashboard-logout:focus-visible {
+  outline: 3px solid #8b5cf6;
+  outline-offset: 3px;
+}
+
+/* LOGOUT */
+
+.dashboard-layout .dashboard-logout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding: 13px 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 9px;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.dashboard-layout .dashboard-logout svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+
+.dashboard-layout .dashboard-logout:hover {
+  background: #451a1a;
+  border-color: #7f1d1d;
+  color: #ffffff;
+}
+
+/* MAIN CONTENT */
+
+.dashboard-layout-main {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 100vh;
+  background: #08090d;
+  color: #f8fafc;
+  overflow-x: hidden;
+}
+
+/* SMALL DESKTOP / TABLET */
+
+@media (max-width: 1100px) {
+  .dashboard-layout .dashboard-sidebar {
+    width: 210px;
+    padding: 22px 14px;
+  }
+
+  .dashboard-layout .dashboard-brand {
+    font-size: 19px;
+  }
+
+  .dashboard-layout .dashboard-nav a {
+    padding: 12px 10px;
+    font-size: 13px;
+  }
+}
+
+/* COMPACT TABLET */
+
+@media (max-width: 800px) {
+  .dashboard-layout .dashboard-sidebar {
+    width: 75px;
+    padding: 20px 9px;
+  }
+
+  .dashboard-layout .dashboard-brand {
+    justify-content: center;
+    padding: 5px 0 30px;
+  }
+
+  .dashboard-layout .dashboard-brand span {
+    display: none;
+  }
+
+  .dashboard-layout .dashboard-nav {
+    gap: 10px;
+  }
+
+  .dashboard-layout .dashboard-nav a {
+    justify-content: center;
+    padding: 12px 8px;
+    font-size: 0;
+  }
+
+  .dashboard-layout .dashboard-nav a svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .dashboard-layout .dashboard-logout {
+    justify-content: center;
+    padding: 12px 0;
+    font-size: 0;
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 480px) {
+  .dashboard-layout .dashboard-sidebar {
+    width: 60px;
+    padding: 16px 6px;
+  }
+
+  .dashboard-layout .dashboard-brand {
+    padding-bottom: 24px;
+  }
+
+  .dashboard-layout .dashboard-nav {
+    gap: 8px;
+  }
+
+  .dashboard-layout .dashboard-nav a {
+    padding: 11px 5px;
+  }
+
+  .dashboard-layout .dashboard-logout {
+    padding: 11px 0;
+  }
+
+  .dashboard-layout-main {
+    min-width: 0;
+  }
+}

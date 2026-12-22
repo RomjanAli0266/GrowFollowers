@@ -179,13 +179,13 @@ public class AnalyticsExportService {
                 row.createCell(0).setCellValue(snapshot.getId());
                 row.createCell(1).setCellValue(snapshot.getSocialAccountId());
                 row.createCell(2).setCellValue(snapshot.getPlatform());
-                row.createCell(3).setCellValue(snapshot.getFollowers());
-                row.createCell(4).setCellValue(snapshot.getFollowing());
-                row.createCell(5).setCellValue(snapshot.getTotalPosts());
-                row.createCell(6).setCellValue(snapshot.getTotalLikes());
-                row.createCell(7).setCellValue(snapshot.getTotalComments());
-                row.createCell(8).setCellValue(snapshot.getTotalShares());
-                row.createCell(9).setCellValue(snapshot.getTotalViews());
+                setNumericCell(row, 3, snapshot.getFollowers());
+                setNumericCell(row, 4, snapshot.getFollowing());
+                setNumericCell(row, 5, snapshot.getTotalPosts());
+                setNumericCell(row, 6, snapshot.getTotalLikes());
+                setNumericCell(row, 7, snapshot.getTotalComments());
+                setNumericCell(row, 8, snapshot.getTotalShares());
+                setNumericCell(row, 9, snapshot.getTotalViews());
 
                 row.createCell(10).setCellValue(
                         snapshot.getRecordedAt().toString()
@@ -477,6 +477,14 @@ public class AnalyticsExportService {
                 );
 
         return generatePdf(snapshots);
+    }
+
+    private void setNumericCell(Row row, int column, Long value) {
+        Cell cell = row.createCell(column);
+
+        if (value != null) {
+            cell.setCellValue(value.doubleValue());
+        }
     }
 
 }

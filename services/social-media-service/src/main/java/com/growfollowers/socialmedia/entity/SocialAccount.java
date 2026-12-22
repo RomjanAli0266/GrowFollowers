@@ -27,6 +27,12 @@ public class SocialAccount {
     @Column(nullable = false, length = 30)
     private Platform platform;
 
+    @Column(name = "platform_account_id", length = 100)
+    private String platformAccountId;
+
+    @Column(name = "business_id", length = 100)
+    private String businessId;
+
     @Column(nullable = false, length = 100)
     private String username;
 
@@ -72,6 +78,22 @@ public class SocialAccount {
 
     public void setPlatform(Platform platform) {
         this.platform = platform;
+    }
+
+    public String getPlatformAccountId() {
+        return platformAccountId;
+    }
+
+    public void setPlatformAccountId(String platformAccountId) {
+        this.platformAccountId = platformAccountId;
+    }
+
+    public String getBusinessId() {
+        return businessId;
+    }
+
+    public void setBusinessId(String businessId) {
+        this.businessId = businessId;
     }
 
     public String getUsername() {

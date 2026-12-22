@@ -1,17 +1,16 @@
 
 package com.growfollowers.user.controller;
 
-import com.growfollowers.user.dto.AuthResponse;
-import com.growfollowers.user.dto.LoginRequest;
-import com.growfollowers.user.dto.RegisterRequest;
-import com.growfollowers.user.dto.UserResponse;
+import com.growfollowers.user.dto.*;
 import com.growfollowers.user.service.UserService;
+
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/users")
@@ -27,7 +26,8 @@ public class UserController {
     public ResponseEntity<UserResponse> registerUser(
             @Valid @RequestBody RegisterRequest request) {
 
-        UserResponse response = userService.registerUser(request);
+        UserResponse response =
+                userService.registerUser(request);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -38,7 +38,8 @@ public class UserController {
     public ResponseEntity<AuthResponse> loginUser(
             @Valid @RequestBody LoginRequest request) {
 
-        AuthResponse response = userService.loginUser(request);
+        AuthResponse response =
+                userService.loginUser(request);
 
         return ResponseEntity.ok(response);
     }
@@ -49,6 +50,44 @@ public class UserController {
 
         UserResponse response =
                 userService.getUserProfile(userDetails.getUsername());
+
+        return ResponseEntity.ok(response);
+    }
+
+    // Update authenticated user's profile
+    @PutMapping("/profile")
+    public ResponseEntity<UserResponse> updateProfile(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody UpdateProfileRequest request) {
+
+        UserResponse response =
+                userService.updateProfile(
+                        userDetails.getUsername(),
+                        request);
+
+        return ResponseEntity.ok(response);
+    }
+
+    // Change authenticated user's password
+    @PutMapping("/change-password")
+    public ResponseEntity<String> changePassword(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody ChangePasswordRequest request) {
+
+        userService.changePassword(
+                userDetails.getUsername(),
+                request);
+
+        return ResponseEntity.ok(
+                "Password changed successfully");
+    }
+
+    // Admin dashboard statistics
+    @GetMapping("/dashboard/stats")
+    public ResponseEntity<DashboardStatsResponse> getDashboardStats() {
+
+        DashboardStatsResponse response =
+                userService.getDashboardStats();
 
         return ResponseEntity.ok(response);
     }

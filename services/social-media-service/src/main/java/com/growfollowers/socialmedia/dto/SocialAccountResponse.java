@@ -9,6 +9,7 @@ public class SocialAccountResponse {
     private Long id;
     private Long userId;
     private Platform platform;
+    private String platformAccountId;
     private String username;
     private String profileUrl;
     private String displayName;
@@ -48,6 +49,14 @@ public class SocialAccountResponse {
 
     public Platform getPlatform() {
         return platform;
+    }
+
+    public String getPlatformAccountId() {
+        return platformAccountId;
+    }
+
+    public void setPlatformAccountId(String platformAccountId) {
+        this.platformAccountId = platformAccountId;
     }
 
     public String getUsername() {

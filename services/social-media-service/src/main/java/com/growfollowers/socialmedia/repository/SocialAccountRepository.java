@@ -26,5 +26,11 @@ public interface SocialAccountRepository extends JpaRepository<SocialAccount, Lo
 
     Page<SocialAccount> findByUserId(Long userId, Pageable pageable);
 
+    Optional<SocialAccount> findByUserIdAndPlatformAndPlatformAccountId(
+            Long userId,
+            Platform platform,
+            String platformAccountId
+    );
+
 
 }

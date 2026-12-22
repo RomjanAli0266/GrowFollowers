@@ -1,6 +1,8 @@
 
 package com.growfollowers.socialmedia.exception;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -10,14 +12,25 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class GlobalExceptionHandler {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private static final Pattern SECRET_PATTERN = Pattern.compile(
+            "(?i)(access_token|refresh_token|token|authorization|x-internal-api-key|client_secret)"
+                    + "(\\s*[=:]\\s*)([^&\\s,;]+)"
+    );
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, Object>> handleResponseStatusException(
@@ -37,6 +50,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGlobalException(
             Exception exception) {
+
+        StringWriter stackTrace = new StringWriter();
+        exception.printStackTrace(new PrintWriter(stackTrace));
+
+        String safeStackTrace = SECRET_PATTERN.matcher(stackTrace.toString())
+                .replaceAll("$1$2[REDACTED]");
+
+        log.error("Unhandled exception in social-media-service:\n{}",
+                safeStackTrace);
 
         Map<String, Object> response = new LinkedHashMap<>();
 

@@ -2,6 +2,8 @@
 package com.growfollowers.user.config;
 
 import com.growfollowers.user.security.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -27,12 +29,29 @@ public class SecurityConfig {
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
+                .exceptionHandling(exception -> exception
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            response.setContentType("application/json");
+                            response.getWriter().write(
+                                    "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Authentication required\"}"
+                            );
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType("application/json");
+                            response.getWriter().write(
+                                    "{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Access denied\"}"
+                            );
+                        })
+                )
 
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS))
 
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 
                         .requestMatchers(
                                 HttpMethod.POST,
@@ -45,11 +64,15 @@ public class SecurityConfig {
                                 "/actuator/info"
                         ).permitAll()
 
-                        .requestMatchers("/api/admin/**")
-                        .hasRole("ADMIN")
+                                .requestMatchers("/api/admin/**")
+                                .hasRole("ADMIN")
 
-                        .requestMatchers("/api/users/**")
-                        .hasAnyRole("USER", "ADMIN")
+                             // Only ADMIN can access dashboard statistics
+                                .requestMatchers("/api/users/dashboard/**")
+                                .hasRole("ADMIN")
+
+                                .requestMatchers("/api/users/**")
+                                .hasAnyRole("USER", "ADMIN")
 
                         .anyRequest().authenticated()
                 )
