@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Link as LinkIcon,
   Plus,
@@ -75,7 +75,7 @@ function SocialAccounts() {
     : null;
 
   // Load connected accounts and Instagram profile.
-  const fetchAccounts = async () => {
+  const fetchAccounts = useCallback(async () => {
     try {
       setIsLoading(true);
       setError("");
@@ -126,10 +126,10 @@ function SocialAccounts() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [navigate, t]);
 
   // Load pending Facebook Pages belonging to the logged-in user.
-  const fetchPendingFacebookPages = async () => {
+  const fetchPendingFacebookPages = useCallback(async () => {
     try {
       setIsFacebookLoading(true);
 
@@ -160,33 +160,59 @@ function SocialAccounts() {
     } finally {
       setIsFacebookLoading(false);
     }
-  };
+  }, [navigate]);
 
+  // Initial data loading.
   useEffect(() => {
+    let active = true;
+
+    Promise.resolve().then(() => {
+      if (!active) return;
+
+      fetchAccounts();
+      fetchPendingFacebookPages();
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchAccounts, fetchPendingFacebookPages]);
+
+  // Handle Facebook OAuth callback query parameters.
+  useEffect(() => {
+    let active = true;
+
     const facebookStatus = searchParams.get("facebook");
 
-    fetchAccounts();
-    fetchPendingFacebookPages();
-
-    if (facebookStatus === "select") {
-      setMessage(
-        "Facebook authorization successful. Select a Page to connect."
-      );
-      setError("");
-    } else if (facebookStatus === "error") {
-      setError(
-        "Facebook connection failed or was cancelled. Please try again and check that your Facebook account has access to a Page."
-      );
-      setMessage("");
+    if (!facebookStatus) {
+      return undefined;
     }
 
-    if (facebookStatus) {
+    Promise.resolve().then(() => {
+      if (!active) return;
+
+      if (facebookStatus === "select") {
+        setMessage(
+          "Facebook authorization successful. Select a Page to connect."
+        );
+        setError("");
+      } else if (facebookStatus === "error") {
+        setError(
+          "Facebook connection failed or was cancelled. Please try again and check that your Facebook account has access to a Page."
+        );
+        setMessage("");
+      }
+
       const updatedParams = new URLSearchParams(searchParams);
       updatedParams.delete("facebook");
 
       setSearchParams(updatedParams, { replace: true });
-    }
-  }, []);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [searchParams, setSearchParams]);
 
   // Handle form changes.
   const handleChange = (event) => {
@@ -387,6 +413,7 @@ function SocialAccounts() {
       await fetchAccounts();
     } catch (err) {
       console.error("Disconnect error:", err);
+
       setError(
         err.response?.data?.message ||
           t("disconnectAccountError")

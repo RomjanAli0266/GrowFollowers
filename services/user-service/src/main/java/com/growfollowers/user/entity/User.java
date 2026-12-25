@@ -24,6 +24,26 @@ public class User {
     @Column(nullable = false, length = 20)
     private String role = "USER";
 
+    @Column(
+            nullable = false,
+            columnDefinition = "BOOLEAN NOT NULL DEFAULT TRUE"
+    )
+    private boolean active = true;
+
+    @Column(
+            nullable = false,
+            length = 30,
+            columnDefinition = "VARCHAR(30) NOT NULL DEFAULT 'UNKNOWN'"
+    )
+    private String acquisitionSource = "UNKNOWN";
+
+    @Column(unique = true, length = 20)
+    private String referralCode;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "referred_by_user_id")
+    private User referredBy;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
@@ -73,6 +93,38 @@ public class User {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    public String getAcquisitionSource() {
+        return acquisitionSource;
+    }
+
+    public void setAcquisitionSource(String acquisitionSource) {
+        this.acquisitionSource = acquisitionSource;
+    }
+
+    public String getReferralCode() {
+        return referralCode;
+    }
+
+    public void setReferralCode(String referralCode) {
+        this.referralCode = referralCode;
+    }
+
+    public User getReferredBy() {
+        return referredBy;
+    }
+
+    public void setReferredBy(User referredBy) {
+        this.referredBy = referredBy;
     }
 
     public LocalDateTime getCreatedAt() {

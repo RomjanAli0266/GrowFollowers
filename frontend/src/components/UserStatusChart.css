@@ -1,0 +1,155 @@
+
+.user-status-chart-section {
+  width: 100%;
+  margin-top: 24px;
+  padding: 24px;
+  background: #111827;
+  border: 1px solid #263449;
+  border-radius: 14px;
+  color: #f8fafc;
+}
+
+.user-status-chart-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.user-status-chart-icon {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #38bdf8;
+}
+
+.user-status-chart-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.user-status-chart-heading p {
+  margin: 5px 0 0;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.user-status-chart-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(200px, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+
+.user-status-pie {
+  position: relative;
+  width: 100%;
+  height: 280px;
+  min-width: 0;
+}
+
+.user-status-pie-center {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.user-status-pie-center strong {
+  font-size: 30px;
+  color: #f8fafc;
+}
+
+.user-status-pie-center span {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.user-status-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.user-status-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.user-status-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 17px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 10px;
+}
+
+.user-status-dot {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  margin-top: 5px;
+  border-radius: 50%;
+}
+
+.user-status-item.active .user-status-dot {
+  background: #22c55e;
+}
+
+.user-status-item.inactive .user-status-dot {
+  background: #f97316;
+}
+
+.user-status-item div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.user-status-item div > span {
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
+.user-status-item strong {
+  color: #f8fafc;
+  font-size: 23px;
+}
+
+.user-status-item small {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+@media (max-width: 650px) {
+  .user-status-chart-section {
+    padding: 16px;
+  }
+
+  .user-status-chart-content {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .user-status-pie {
+    height: 260px;
+  }
+}

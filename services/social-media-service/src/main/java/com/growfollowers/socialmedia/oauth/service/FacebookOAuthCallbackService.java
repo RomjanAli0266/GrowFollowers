@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.time.Instant;
 
 @Service
 public class FacebookOAuthCallbackService {
@@ -28,6 +29,7 @@ public class FacebookOAuthCallbackService {
 
     private static final String PENDING_SELECTION = "PENDING_SELECTION";
     private static final String CONNECTED = "CONNECTED";
+    private static final String DISCONNECTED = "DISCONNECTED";
 
     private final InstagramOAuthStateService stateService;
     private final FacebookOAuthTokenService tokenService;
@@ -144,6 +146,9 @@ public class FacebookOAuthCallbackService {
                 continue;
             }
 
+            Instant tokenExpiresAt =
+                    tokenService.inspectPageToken(page.getAccessToken());
+
             String encryptedToken =
                     encryptionService.encrypt(page.getAccessToken());
 
@@ -156,17 +161,34 @@ public class FacebookOAuthCallbackService {
             integration.setPageId(pageId);
             integration.setPageName(page.getName().trim());
             integration.setEncryptedAccessToken(encryptedToken);
+            integration.setTokenExpiresAt(tokenExpiresAt);
 
-            if (!CONNECTED.equalsIgnoreCase(integration.getStatus())) {
-                integration.setStatus(PENDING_SELECTION);
-            }
+            SocialAccount socialAccount =
+                    socialAccountRepository
+                            .findByUserIdAndPlatformAndPlatformAccountId(
+                                    userId,
+                                    Platform.FACEBOOK,
+                                    pageId
+                            )
+                            .orElse(null);
+
+            boolean accountAlreadyConnected =
+                    socialAccount != null
+                            && CONNECTED.equalsIgnoreCase(
+                            socialAccount.getStatus()
+                    );
+
+            integration.setStatus(
+                    accountAlreadyConnected
+                            ? CONNECTED
+                            : PENDING_SELECTION
+            );
 
             integrationRepository.save(integration);
             savedCount++;
 
             logger.info(
-                    "Facebook Page prepared for selection. "
-                            + "userId={}, pageId={}, status={}",
+                    "Facebook Page prepared. userId={}, pageId={}, status={}",
                     userId,
                     pageId,
                     integration.getStatus()

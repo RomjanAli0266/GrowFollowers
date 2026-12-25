@@ -181,6 +181,47 @@
   cursor: not-allowed;
 }
 
+/* REFERRAL PROGRAM */
+
+.referral-section {
+  border-color: #493b70;
+  background: #151720;
+}
+
+.referral-section h2 svg {
+  color: #a78bfa;
+}
+
+.referral-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 750px;
+  margin-top: 12px;
+}
+
+.settings-section .referral-control input:not([type="checkbox"]) {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+}
+
+.settings-section .referral-control button {
+  min-width: 125px;
+  width: auto;
+  margin: 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.referral-help {
+  margin-top: 18px !important;
+  color: #c4b5fd !important;
+}
+
 /* FOCUS ACCESSIBILITY */
 
 .settings-section button:focus-visible,
@@ -253,6 +294,16 @@
 
   .settings-section button {
     max-width: 100%;
+  }
+
+  .referral-control {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .settings-section .referral-control button {
+    width: 100%;
+    min-width: 0;
   }
 }
 

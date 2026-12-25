@@ -19,6 +19,9 @@ import DashboardLayout from "./layouts/DashboardLayout";
 import AdminRoute from "./components/AdminRoute";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminUsers from "./pages/AdminUsers";
+import AdminActivityLogs from "./pages/AdminActivityLogs";
+import Goals from "./pages/Goals";
+import Notifications from "./pages/Notifications";
 
 function App() {
   return (
@@ -31,14 +34,22 @@ function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<DashboardLayout />}>
 
-             <Route element={<AdminRoute />}>
-               <Route path="/admin" element={<AdminDashboard />} />
-               <Route path="/admin/users" element={<AdminUsers />} />
-             </Route>
+            {/* Admin-only routes */}
+            <Route element={<AdminRoute />}>
+              <Route path="/admin" element={<AdminDashboard />} />
+              <Route path="/admin/users" element={<AdminUsers />} />
+              <Route
+                path="/admin/activity-logs"
+                element={<AdminActivityLogs />}
+              />
+            </Route>
+
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/audience" element={<Audience />} />
             <Route path="/social-accounts" element={<SocialAccounts />} />
             <Route path="/analytics" element={<Analytics />} />
+            <Route path="/goals" element={<Goals />} />
+            <Route path="/notifications" element={<Notifications />} />
             <Route path="/settings" element={<Settings />} />
 
           </Route>

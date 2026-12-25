@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 
@@ -73,12 +72,30 @@ function App() {
         } else {
           navigate("/dashboard");
         }
-
       } else {
+        const searchParams = new URLSearchParams(location.search);
+
+        const referralCode = (
+          searchParams.get("ref") ||
+          searchParams.get("referral") ||
+          ""
+        ).trim().toUpperCase();
+
+        const hasCampaignParams =
+          searchParams.has("utm_source") ||
+          searchParams.has("utm_medium") ||
+          searchParams.has("utm_campaign");
+
+        const acquisitionSource = hasCampaignParams
+          ? "CAMPAIGN"
+          : "WEBSITE";
+
         await registerUser({
           fullName: formData.fullName,
           email: formData.email,
           password: formData.password,
+          acquisitionSource,
+          ...(referralCode ? { referralCode } : {}),
         });
 
         setIsLogin(true);
@@ -96,26 +113,21 @@ function App() {
         setMessageType("success");
       }
     } catch (error) {
-        console.error("Authentication error:", error);
+      console.error("Authentication error:", error);
 
-        console.log("HTTP Status:", error.response?.status);
-        console.log("Backend Response:", error.response?.data);
-        console.log("Error Message:", error.message);
+      const errorMessage =
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        error.response?.data?.detail ||
+        (typeof error.response?.data === "string"
+          ? error.response.data
+          : null) ||
+        (error.response
+          ? `Request failed with status ${error.response.status}.`
+          : "Unable to connect to the server. Please try again.");
 
-        const errorMessage =
-          error.response?.data?.message ||
-          error.response?.data?.error ||
-          error.response?.data?.detail ||
-          (typeof error.response?.data === "string"
-            ? error.response.data
-            : null) ||
-          (error.response
-            ? `Request failed with status ${error.response.status}.`
-            : "Unable to connect to the server. Please try again.");
-
-        setMessage(errorMessage);
-        setMessageType("error");
-
+      setMessage(errorMessage);
+      setMessageType("error");
     } finally {
       setIsLoading(false);
     }
@@ -268,9 +280,7 @@ function App() {
                   name="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete={
-                    isLogin
-                      ? "current-password"
-                      : "new-password"
+                    isLogin ? "current-password" : "new-password"
                   }
                   placeholder={
                     isLogin
@@ -291,9 +301,7 @@ function App() {
                     setShowPassword((previous) => !previous)
                   }
                   aria-label={
-                    showPassword
-                      ? "Hide password"
-                      : "Show password"
+                    showPassword ? "Hide password" : "Show password"
                   }
                 >
                   {showPassword ? (

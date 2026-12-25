@@ -19,8 +19,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
+import org.springframework.context.annotation.Profile;
+
 
 @Service
+@Profile("local")
 public class InstagramOAuthApiTestService {
 
     private final InstagramBusinessIntegrationRepository integrationRepository;

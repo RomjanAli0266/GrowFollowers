@@ -1,3 +1,4 @@
+
 package com.growfollowers.analytics.client;
 
 import com.growfollowers.analytics.dto.InternalUserRoleResponse;
@@ -20,7 +21,7 @@ public class InternalUserRoleClient {
                 .build();
     }
 
-    public String getCurrentRole(Long userId) {
+    public InternalUserRoleResponse getCurrentUserState(Long userId) {
 
         InternalUserRoleResponse response = restClient.get()
                 .uri("/internal/users/{userId}/role", userId)
@@ -31,13 +32,18 @@ public class InternalUserRoleClient {
                 || response.userId() == null
                 || !userId.equals(response.userId())
                 || response.role() == null
-                || response.role().isBlank()) {
+                || response.role().isBlank()
+                || response.active() == null) {
 
             throw new IllegalStateException(
-                    "User Service returned an invalid role response"
+                    "User Service returned an invalid user status response"
             );
         }
 
-        return response.role();
+        return response;
+    }
+
+    public String getCurrentRole(Long userId) {
+        return getCurrentUserState(userId).role();
     }
 }

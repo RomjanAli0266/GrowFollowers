@@ -41,6 +41,8 @@ services:
     restart: unless-stopped
     ports:
       - "8888:8888"
+    volumes:
+      - ../infrastructure/config-server/config-repo:/app/config-repo:ro
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8888/actuator/health" ]
       interval: 10s
@@ -67,6 +69,7 @@ services:
       DB_HOST: mysql
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
       EUREKA_URL: http://discovery-server:8761/eureka/
       SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
     depends_on:
@@ -94,6 +97,7 @@ services:
       META_APP_ID: ${META_APP_ID}
       META_APP_SECRET: ${META_APP_SECRET}
       META_CONFIG_ID: ${META_CONFIG_ID}
+      META_FACEBOOK_CONFIG_ID: ${META_FACEBOOK_CONFIG_ID}
       META_SYSTEM_USER_TOKEN: ${META_SYSTEM_USER_TOKEN}
       META_REDIRECT_URI: ${META_REDIRECT_URI}
       META_FACEBOOK_REDIRECT_URI: ${META_FACEBOOK_REDIRECT_URI}
@@ -121,6 +125,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY}
       EUREKA_URL: http://discovery-server:8761/eureka/
+      SOCIAL_SERVICE_BASE_URL: http://social-media-service:8082
       SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
     depends_on:
       mysql:

@@ -91,4 +91,10 @@ public interface AnalyticsSnapshotRepository
     int deleteSnapshotsOlderThan(
             @Param("cutoffDate") LocalDateTime cutoffDate
     );
+
+    Optional<AnalyticsSnapshot> findFirstByUserIdAndSocialAccountIdAndSourceOrderByRecordedAtDesc(
+            Long userId,
+            Long socialAccountId,
+            String source
+    );
 }

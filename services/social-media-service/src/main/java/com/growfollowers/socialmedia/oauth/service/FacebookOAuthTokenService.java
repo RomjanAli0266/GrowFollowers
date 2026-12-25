@@ -14,6 +14,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 
 @Service
 public class FacebookOAuthTokenService {
@@ -114,6 +115,122 @@ public class FacebookOAuthTokenService {
 
             throw new IllegalStateException(
                     "Unable to exchange Facebook authorization code.",
+                    exception
+            );
+        }
+    }
+
+    /**
+     * Inspects a Facebook Page access token using Meta's debug_token endpoint.
+     *
+     * @return token expiry as an Instant, or null when Meta reports no expiry.
+     */
+    public Instant inspectPageToken(String pageAccessToken) {
+
+        if (pageAccessToken == null || pageAccessToken.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Facebook Page access token is missing."
+            );
+        }
+
+        if (appId == null || appId.isBlank()
+                || appSecret == null || appSecret.isBlank()) {
+            throw new IllegalStateException(
+                    "Facebook app credentials are not configured."
+            );
+        }
+
+        try {
+            String appAccessToken = appId + "|" + appSecret;
+
+            String url = UriComponentsBuilder
+                    .fromUriString(
+                            "https://graph.facebook.com/"
+                                    + graphApiVersion
+                                    + "/debug_token"
+                    )
+                    .queryParam("input_token", pageAccessToken)
+                    .queryParam("access_token", appAccessToken)
+                    .build()
+                    .encode()
+                    .toUriString();
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .header("Accept", "application/json")
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(
+                    request,
+                    HttpResponse.BodyHandlers.ofString()
+            );
+
+            if (response.statusCode() < 200
+                    || response.statusCode() >= 300) {
+                throw new IllegalStateException(
+                        "Meta could not inspect the Facebook Page token. HTTP "
+                                + response.statusCode()
+                );
+            }
+
+            JsonNode root = objectMapper.readTree(response.body());
+            JsonNode data = root.path("data");
+
+            if (data.isMissingNode() || data.isNull()) {
+                throw new IllegalStateException(
+                        "Meta returned no Facebook Page token inspection data."
+                );
+            }
+
+            boolean valid = data.path("is_valid").asBoolean(false);
+
+            if (!valid) {
+                throw new IllegalStateException(
+                        "Meta reports that the Facebook Page token is invalid."
+                );
+            }
+
+            String tokenAppId = data.path("app_id").asText("");
+
+            if (!appId.equals(tokenAppId)) {
+                throw new IllegalStateException(
+                        "Facebook Page token belongs to a different Meta app."
+                );
+            }
+
+            long expiresAt = data.path("expires_at").asLong(0L);
+
+            if (expiresAt <= 0) {
+                log.info(
+                        "Facebook Page token is valid and has no reported expiry."
+                );
+                return null;
+            }
+
+            Instant expiry = Instant.ofEpochSecond(expiresAt);
+
+            log.info(
+                    "Facebook Page token inspection completed. Expiry={}",
+                    expiry
+            );
+
+            return expiry;
+
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+
+            throw new IllegalStateException(
+                    "Facebook Page token inspection was interrupted."
+            );
+
+        } catch (Exception exception) {
+            if (exception instanceof IllegalStateException) {
+                throw (IllegalStateException) exception;
+            }
+
+            throw new IllegalStateException(
+                    "Unable to inspect Facebook Page access token.",
                     exception
             );
         }

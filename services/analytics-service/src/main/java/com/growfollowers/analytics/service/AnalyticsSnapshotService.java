@@ -7,6 +7,7 @@ import com.growfollowers.analytics.entity.AnalyticsSnapshot;
 import com.growfollowers.analytics.repository.AnalyticsSnapshotRepository;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +25,9 @@ import java.util.stream.Collectors;
 
 @Service
 public class AnalyticsSnapshotService {
+
+    private static final String LIVE_API_SOURCE = "LIVE_API";
+    private static final String MANUAL_SOURCE = "MANUAL";
 
     private final AnalyticsSnapshotRepository repository;
     private final SocialAccountClient socialAccountClient;
@@ -38,25 +43,67 @@ public class AnalyticsSnapshotService {
         this.scheduledAnalyticsService = scheduledAnalyticsService;
     }
 
+    private Set<Long> getConnectedAccountIds(Long userId) {
+
+        return scheduledAnalyticsService.getConnectedAccounts()
+                .stream()
+                .filter(account -> userId.equals(account.getUserId()))
+                .filter(account -> account.getId() != null)
+                .map(SocialAccountResponse::getId)
+                .collect(Collectors.toSet());
+    }
+
+    private void requireConnectedAccount(
+            Long userId,
+            Long socialAccountId) {
+
+        if (socialAccountId == null ||
+                !getConnectedAccountIds(userId).contains(socialAccountId)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Connected social media account not found"
+            );
+        }
+    }
+
+    /*
+     * Only verified live API snapshots are exposed through analytics.
+     * Historical records with NULL source and manually submitted records
+     * remain in the database but are excluded from live analytics.
+     */
     private List<AnalyticsSnapshot> getConnectedUserSnapshots(Long userId) {
 
-        Set<Long> connectedAccountIds =
-                scheduledAnalyticsService.getConnectedAccounts()
-                        .stream()
-                        .filter(account -> userId.equals(account.getUserId()))
-                        .filter(account -> account.getId() != null)
-                        .filter(account ->
-                                "CONNECTED".equalsIgnoreCase(account.getStatus()))
-                        .map(SocialAccountResponse::getId)
-                        .collect(Collectors.toSet());
+        Set<Long> connectedAccountIds = getConnectedAccountIds(userId);
 
         return repository.findByUserIdOrderByRecordedAtDesc(userId)
                 .stream()
                 .filter(snapshot ->
-                        connectedAccountIds.contains(snapshot.getSocialAccountId()))
+                        connectedAccountIds.contains(
+                                snapshot.getSocialAccountId()
+                        ))
+                .filter(snapshot ->
+                        LIVE_API_SOURCE.equals(snapshot.getSource()))
                 .toList();
     }
 
+    private List<AnalyticsSnapshot> getConnectedAccountSnapshots(
+            Long userId,
+            Long socialAccountId) {
+
+        requireConnectedAccount(userId, socialAccountId);
+
+        return getConnectedUserSnapshots(userId)
+                .stream()
+                .filter(snapshot ->
+                        socialAccountId.equals(snapshot.getSocialAccountId()))
+                .toList();
+    }
+
+    /*
+     * Authenticated manual submissions are explicitly marked MANUAL.
+     * They must never be treated as verified live API snapshots.
+     */
     public AnalyticsSnapshot saveSnapshot(
             Long userId,
             String authorizationHeader,
@@ -80,9 +127,15 @@ public class AnalyticsSnapshotService {
                 request.getTotalViews()
         );
 
+        snapshot.setSource(MANUAL_SOURCE);
+
         return repository.save(snapshot);
     }
 
+    /*
+     * This method is retained for compatibility with existing callers.
+     * The active scheduler writes LIVE_API snapshots directly.
+     */
     public AnalyticsSnapshot saveScheduledSnapshot(
             Long userId,
             Long socialAccountId,
@@ -108,29 +161,33 @@ public class AnalyticsSnapshotService {
                 metrics.getTotalViews()
         );
 
+        snapshot.setSource(LIVE_API_SOURCE);
+
         return repository.save(snapshot);
     }
 
     public List<AnalyticsSnapshot> getUserAnalytics(Long userId) {
-        return repository.findByUserIdOrderByRecordedAtDesc(userId);
+        return getConnectedUserSnapshots(userId);
     }
 
     public List<AnalyticsSnapshot> getAccountAnalytics(
             Long userId,
             Long socialAccountId) {
 
-        return repository.findByUserIdAndSocialAccountIdOrderByRecordedAtDesc(
-                userId, socialAccountId
-        );
+        return getConnectedAccountSnapshots(userId, socialAccountId);
     }
 
     public List<AnalyticsSnapshot> getPlatformAnalytics(
             Long userId,
             String platform) {
 
-        return repository.findByUserIdAndPlatform(
-                userId, platform.trim().toUpperCase()
-        );
+        String normalizedPlatform = platform.trim().toUpperCase();
+
+        return getConnectedUserSnapshots(userId)
+                .stream()
+                .filter(snapshot ->
+                        normalizedPlatform.equals(snapshot.getPlatform()))
+                .toList();
     }
 
     public AnalyticsSummaryResponse getAnalyticsSummary(Long userId) {
@@ -143,7 +200,8 @@ public class AnalyticsSnapshotService {
 
         for (AnalyticsSnapshot snapshot : snapshots) {
             latestByAccount.putIfAbsent(
-                    snapshot.getSocialAccountId(), snapshot
+                    snapshot.getSocialAccountId(),
+                    snapshot
             );
         }
 
@@ -158,7 +216,7 @@ public class AnalyticsSnapshotService {
                 sumMetric(latest, AnalyticsSnapshot::getTotalComments),
                 sumMetric(latest, AnalyticsSnapshot::getTotalShares),
                 sumMetric(latest, AnalyticsSnapshot::getTotalViews),
-                (long) latestByAccount.size()
+                (long) snapshots.size()
         );
     }
 
@@ -166,23 +224,25 @@ public class AnalyticsSnapshotService {
             Long userId,
             Long socialAccountId) {
 
-        return repository.findByUserIdAndSocialAccountIdOrderByRecordedAtAsc(
-                userId, socialAccountId
-        );
+        return getConnectedAccountSnapshots(userId, socialAccountId)
+                .stream()
+                .sorted(Comparator.comparing(
+                        AnalyticsSnapshot::getRecordedAt,
+                        Comparator.nullsLast(Comparator.naturalOrder())
+                ))
+                .toList();
     }
 
     public FollowerGrowthResponse getFollowerGrowth(
             Long userId,
             Long socialAccountId) {
 
-        List<AnalyticsSnapshot> snapshots =
-                repository.findByUserIdAndSocialAccountIdOrderByRecordedAtAsc(
-                        userId, socialAccountId
-                );
-
-        List<AnalyticsSnapshot> availableSnapshots = snapshots.stream()
-                .filter(snapshot -> snapshot.getFollowers() != null)
-                .toList();
+        List<AnalyticsSnapshot> availableSnapshots =
+                getAccountAnalyticsHistory(userId, socialAccountId)
+                        .stream()
+                        .filter(snapshot ->
+                                snapshot.getFollowers() != null)
+                        .toList();
 
         if (availableSnapshots.isEmpty()) {
             throw new ResponseStatusException(
@@ -282,7 +342,8 @@ public class AnalyticsSnapshotService {
 
         for (AnalyticsSnapshot snapshot : snapshots) {
             latestByAccount.putIfAbsent(
-                    snapshot.getSocialAccountId(), snapshot
+                    snapshot.getSocialAccountId(),
+                    snapshot
             );
         }
 
@@ -357,9 +418,15 @@ public class AnalyticsSnapshotService {
 
         validateDateRange(startDate, endDate);
 
-        return repository.findByUserIdAndRecordedAtBetweenOrderByRecordedAtAsc(
-                userId, startDate, endDate
-        );
+        return getConnectedUserSnapshots(userId)
+                .stream()
+                .filter(snapshot ->
+                        snapshot.getRecordedAt() != null &&
+                                !snapshot.getRecordedAt().isBefore(startDate) &&
+                                !snapshot.getRecordedAt().isAfter(endDate))
+                .sorted(Comparator.comparing(
+                        AnalyticsSnapshot::getRecordedAt))
+                .toList();
     }
 
     public PeriodGrowthResponse getPeriodGrowth(
@@ -370,22 +437,21 @@ public class AnalyticsSnapshotService {
 
         validateDateRange(startDate, endDate);
 
-        List<AnalyticsSnapshot> snapshots =
-                repository.findByUserIdAndSocialAccountIdOrderByRecordedAtAsc(
-                        userId, socialAccountId
-                );
-
-        List<AnalyticsSnapshot> periodSnapshots = snapshots.stream()
-                .filter(snapshot ->
-                        !snapshot.getRecordedAt().isBefore(startDate)
-                                && !snapshot.getRecordedAt().isAfter(endDate))
-                .filter(snapshot -> snapshot.getFollowers() != null)
-                .toList();
+        List<AnalyticsSnapshot> periodSnapshots =
+                getAccountAnalyticsHistory(userId, socialAccountId)
+                        .stream()
+                        .filter(snapshot ->
+                                snapshot.getRecordedAt() != null &&
+                                        !snapshot.getRecordedAt().isBefore(startDate) &&
+                                        !snapshot.getRecordedAt().isAfter(endDate))
+                        .filter(snapshot ->
+                                snapshot.getFollowers() != null)
+                        .toList();
 
         if (periodSnapshots.size() < 2) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
-                    "At least two snapshots with follower metrics are required"
+                    "At least two live snapshots with follower metrics are required"
             );
         }
 
@@ -423,30 +489,46 @@ public class AnalyticsSnapshotService {
 
         validateDateRange(startDate, endDate);
 
-        Page<AnalyticsSnapshot> snapshots =
-                repository.findByUserIdAndSocialAccountIdAndRecordedAtBetweenOrderByRecordedAtAsc(
-                        userId,
-                        socialAccountId,
-                        startDate,
-                        endDate,
-                        pageable
-                );
+        List<AnalyticsSnapshot> filteredSnapshots =
+                getAccountAnalyticsHistory(userId, socialAccountId)
+                        .stream()
+                        .filter(snapshot ->
+                                snapshot.getRecordedAt() != null &&
+                                        !snapshot.getRecordedAt().isBefore(startDate) &&
+                                        !snapshot.getRecordedAt().isAfter(endDate))
+                        .toList();
 
-        return snapshots.map(snapshot -> new AnalyticsTrendResponse(
-                snapshot.getSocialAccountId(),
-                snapshot.getPlatform(),
-                snapshot.getFollowers(),
-                snapshot.getTotalLikes(),
-                snapshot.getTotalViews(),
-                snapshot.getRecordedAt()
-        ));
+        long total = filteredSnapshots.size();
+
+        int start = (int) Math.min(pageable.getOffset(), total);
+        int end = (int) Math.min(
+                (long) start + pageable.getPageSize(),
+                total
+        );
+
+        List<AnalyticsTrendResponse> content =
+                filteredSnapshots.subList(start, end)
+                        .stream()
+                        .map(snapshot -> new AnalyticsTrendResponse(
+                                snapshot.getSocialAccountId(),
+                                snapshot.getPlatform(),
+                                snapshot.getFollowers(),
+                                snapshot.getTotalLikes(),
+                                snapshot.getTotalViews(),
+                                snapshot.getRecordedAt()
+                        ))
+                        .toList();
+
+        return new PageImpl<>(content, pageable, total);
     }
 
     private void validateDateRange(
             LocalDateTime startDate,
             LocalDateTime endDate) {
 
-        if (startDate.isAfter(endDate)) {
+        if (startDate == null || endDate == null ||
+                startDate.isAfter(endDate)) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Start date must be before or equal to end date"

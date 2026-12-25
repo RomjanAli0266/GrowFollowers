@@ -1,0 +1,228 @@
+
+.acquisition-analytics {
+  display: grid;
+  gap: 20px;
+  margin: 24px 0;
+}
+
+.acquisition-heading,
+.acquisition-title,
+.acquisition-card-heading {
+  display: flex;
+  align-items: center;
+}
+
+.acquisition-heading {
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.acquisition-title {
+  gap: 13px;
+}
+
+.acquisition-icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #a78bfa;
+  background: rgba(139, 92, 246, 0.13);
+}
+
+.acquisition-title h2 {
+  margin: 0;
+  color: #f4f4f5;
+  font-size: 19px;
+}
+
+.acquisition-title p {
+  margin: 5px 0 0;
+  color: #a1a1aa;
+  font-size: 13px;
+}
+
+.acquisition-refresh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid #3f3f46;
+  border-radius: 9px;
+  background: #18181b;
+  color: #e4e4e7;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.acquisition-refresh:hover {
+  background: #27272a;
+}
+
+.acquisition-refresh:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.acquisition-spinning {
+  animation: acquisition-spin 1s linear infinite;
+}
+
+@keyframes acquisition-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.acquisition-source-card,
+.acquisition-monthly-card {
+  padding: 22px;
+  border: 1px solid #27272a;
+  border-radius: 14px;
+  background: #111113;
+}
+
+.acquisition-card-heading {
+  gap: 10px;
+  margin-bottom: 22px;
+  color: #a78bfa;
+}
+
+.acquisition-card-heading h3 {
+  margin: 0;
+  color: #f4f4f5;
+  font-size: 16px;
+}
+
+.acquisition-source-list {
+  display: grid;
+  gap: 21px;
+}
+
+.acquisition-source-info,
+.acquisition-month-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 9px;
+  color: #d4d4d8;
+  font-size: 13px;
+}
+
+.acquisition-source-info strong,
+.acquisition-month-label strong {
+  color: #fafafa;
+  white-space: nowrap;
+}
+
+.acquisition-progress-track {
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #27272a;
+}
+
+.acquisition-progress-fill {
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  transition: width 0.4s ease;
+}
+
+.acquisition-progress-fill.website {
+  background: #60a5fa;
+}
+
+.acquisition-progress-fill.referral {
+  background: #34d399;
+}
+
+.acquisition-progress-fill.campaign {
+  background: #a78bfa;
+}
+
+.acquisition-progress-fill.unknown {
+  background: #a1a1aa;
+}
+
+.acquisition-month-list {
+  display: grid;
+  gap: 22px;
+}
+
+.acquisition-month-item {
+  padding-bottom: 18px;
+  border-bottom: 1px solid #27272a;
+}
+
+.acquisition-month-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.acquisition-month-item h4 {
+  margin: 0 0 15px;
+  color: #fafafa;
+  font-size: 14px;
+}
+
+.acquisition-month-sources {
+  display: grid;
+  gap: 14px;
+}
+
+.acquisition-month-source {
+  min-width: 0;
+}
+
+.acquisition-month-label {
+  font-size: 12px;
+}
+
+.acquisition-empty,
+.acquisition-message {
+  color: #a1a1aa;
+  font-size: 13px;
+}
+
+.acquisition-error {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid #7f1d1d;
+  border-radius: 9px;
+  background: rgba(127, 29, 29, 0.15);
+  color: #fca5a5;
+  font-size: 13px;
+}
+
+.acquisition-error button {
+  padding: 6px 10px;
+  border: 1px solid #7f1d1d;
+  border-radius: 7px;
+  background: transparent;
+  color: #fecaca;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .acquisition-source-card,
+  .acquisition-monthly-card {
+    padding: 16px;
+  }
+
+  .acquisition-title h2 {
+    font-size: 16px;
+  }
+
+  .acquisition-source-info,
+  .acquisition-month-label {
+    font-size: 12px;
+  }
+}

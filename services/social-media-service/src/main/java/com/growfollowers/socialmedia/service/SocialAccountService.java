@@ -5,13 +5,17 @@ import com.growfollowers.socialmedia.dto.SocialAccountRequest;
 import com.growfollowers.socialmedia.dto.SocialAccountResponse;
 import com.growfollowers.socialmedia.entity.Platform;
 import com.growfollowers.socialmedia.entity.SocialAccount;
+import com.growfollowers.socialmedia.oauth.entity.FacebookPageIntegration;
+import com.growfollowers.socialmedia.oauth.repository.FacebookPageIntegrationRepository;
 import com.growfollowers.socialmedia.repository.SocialAccountRepository;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -20,45 +24,67 @@ import java.util.List;
 public class SocialAccountService {
 
   private final SocialAccountRepository socialAccountRepository;
+  private final FacebookPageIntegrationRepository facebookPageIntegrationRepository;
 
-  public SocialAccountService(SocialAccountRepository socialAccountRepository) {
+  public SocialAccountService(
+          SocialAccountRepository socialAccountRepository,
+          FacebookPageIntegrationRepository facebookPageIntegrationRepository
+  ) {
     this.socialAccountRepository = socialAccountRepository;
+    this.facebookPageIntegrationRepository = facebookPageIntegrationRepository;
   }
 
-  // Connect a social media account
+  // Connect or reactivate a social media account.
+  @Transactional
   public SocialAccountResponse connectAccount(
           Long userId,
           SocialAccountRequest request
   ) {
 
-    boolean alreadyExists =
-            socialAccountRepository.existsByUserIdAndPlatformAndUsername(
+    SocialAccount account = socialAccountRepository
+            .findByUserIdAndPlatformAndUsername(
                     userId,
                     request.getPlatform(),
                     request.getUsername()
-            );
+            )
+            .orElse(null);
 
-    if (alreadyExists) {
-      throw new ResponseStatusException(
-              HttpStatus.CONFLICT,
-              "This social media account is already connected"
-      );
+    if (account != null) {
+
+      if ("CONNECTED".equalsIgnoreCase(account.getStatus())) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "This social media account is already connected"
+        );
+      }
+
+      // Reactivate the existing row to preserve historical references.
+      account.setStatus("CONNECTED");
+      account.setProfileUrl(request.getProfileUrl());
+      account.setDisplayName(request.getDisplayName());
+
+      SocialAccount reactivatedAccount =
+              socialAccountRepository.save(account);
+
+      return mapToResponse(reactivatedAccount);
     }
 
-    SocialAccount account = new SocialAccount();
+    SocialAccount newAccount = new SocialAccount();
 
-    account.setUserId(userId);
-    account.setPlatform(request.getPlatform());
-    account.setUsername(request.getUsername());
-    account.setProfileUrl(request.getProfileUrl());
-    account.setDisplayName(request.getDisplayName());
+    newAccount.setUserId(userId);
+    newAccount.setPlatform(request.getPlatform());
+    newAccount.setUsername(request.getUsername());
+    newAccount.setProfileUrl(request.getProfileUrl());
+    newAccount.setDisplayName(request.getDisplayName());
+    newAccount.setStatus("CONNECTED");
 
-    SocialAccount savedAccount = socialAccountRepository.save(account);
+    SocialAccount savedAccount =
+            socialAccountRepository.save(newAccount);
 
     return mapToResponse(savedAccount);
   }
 
-  // Get all connected accounts of a user
+  // Get all accounts of a user.
   public List<SocialAccountResponse> getUserAccounts(Long userId) {
 
     return socialAccountRepository.findByUserId(userId)
@@ -67,7 +93,7 @@ public class SocialAccountService {
             .toList();
   }
 
-  // Get all social accounts for trusted internal services
+  // Get all social accounts for trusted internal services.
   public List<SocialAccountResponse> getAllAccountsForInternalService() {
 
     return socialAccountRepository.findAll()
@@ -76,7 +102,7 @@ public class SocialAccountService {
             .toList();
   }
 
-  // Get a specific connected account
+  // Get a specific account.
   public SocialAccountResponse getAccount(Long accountId, Long userId) {
 
     SocialAccount account = socialAccountRepository
@@ -89,7 +115,8 @@ public class SocialAccountService {
     return mapToResponse(account);
   }
 
-  // Disconnect a social media account
+  // Disconnect an account without deleting its database row.
+  @Transactional
   public void disconnectAccount(Long accountId, Long userId) {
 
     SocialAccount account = socialAccountRepository
@@ -99,13 +126,29 @@ public class SocialAccountService {
                     "Social media account not found"
             ));
 
-    socialAccountRepository.delete(account);
+    if (account.getPlatform() == Platform.FACEBOOK) {
+
+      String pageId = account.getPlatformAccountId();
+
+      if (pageId != null && !pageId.isBlank()) {
+
+        facebookPageIntegrationRepository
+                .findByUserIdAndPageId(userId, pageId)
+                .ifPresent(integration -> {
+                  integration.setStatus("DISCONNECTED");
+                  facebookPageIntegrationRepository.save(integration);
+                });
+      }
+    }
+
+    account.setStatus("DISCONNECTED");
+    socialAccountRepository.save(account);
   }
 
-  // Convert Entity into Response DTO
+  // Convert Entity into Response DTO.
   private SocialAccountResponse mapToResponse(SocialAccount account) {
 
-    return new SocialAccountResponse(
+    SocialAccountResponse response = new SocialAccountResponse(
             account.getId(),
             account.getUserId(),
             account.getPlatform(),
@@ -115,14 +158,19 @@ public class SocialAccountService {
             account.getStatus(),
             account.getCreatedAt()
     );
+
+    response.setPlatformAccountId(account.getPlatformAccountId());
+
+    return response;
   }
 
-  // Update Account
+  // Update account.
   public SocialAccountResponse updateAccount(
           Long accountId,
           Long userId,
           SocialAccountRequest request
   ) {
+
     SocialAccount account = socialAccountRepository
             .findByIdAndUserId(accountId, userId)
             .orElseThrow(() -> new ResponseStatusException(
@@ -145,6 +193,7 @@ public class SocialAccountService {
           Long userId,
           Platform platform
   ) {
+
     return socialAccountRepository
             .findByUserIdAndPlatform(userId, platform)
             .stream()
@@ -157,6 +206,7 @@ public class SocialAccountService {
           int page,
           int size
   ) {
+
     if (page < 0) {
       throw new ResponseStatusException(
               HttpStatus.BAD_REQUEST,

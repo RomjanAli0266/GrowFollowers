@@ -16,7 +16,19 @@ public interface SocialAccountRepository extends JpaRepository<SocialAccount, Lo
 
     List<SocialAccount> findByUserIdAndPlatform(Long userId, Platform platform);
 
+    List<SocialAccount> findByUserIdAndPlatformAndBusinessId(
+            Long userId,
+            Platform platform,
+            String businessId
+    );
+
     Optional<SocialAccount> findByIdAndUserId(Long id, Long userId);
+
+    Optional<SocialAccount> findByUserIdAndPlatformAndUsername(
+            Long userId,
+            Platform platform,
+            String username
+    );
 
     boolean existsByUserIdAndPlatformAndUsername(
             Long userId,
@@ -31,6 +43,4 @@ public interface SocialAccountRepository extends JpaRepository<SocialAccount, Lo
             Platform platform,
             String platformAccountId
     );
-
-
 }

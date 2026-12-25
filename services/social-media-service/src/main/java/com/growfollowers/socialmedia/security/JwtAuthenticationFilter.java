@@ -1,6 +1,7 @@
 
 package com.growfollowers.socialmedia.security;
 
+import com.growfollowers.socialmedia.client.InternalUserStatusClient;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -20,9 +21,13 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final InternalUserStatusClient internalUserStatusClient;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            InternalUserStatusClient internalUserStatusClient) {
         this.jwtService = jwtService;
+        this.internalUserStatusClient = internalUserStatusClient;
     }
 
     @Override
@@ -56,44 +61,65 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             claims = jwtService.extractAllClaims(token);
 
-            Long userId = claims.get("userId", Long.class);
-            String email = claims.getSubject();
-            String role = claims.get("role", String.class);
-
-            if (userId == null || email == null || role == null
-                    || userId <= 0
-                    || email.isBlank()
-                    || role.isBlank()
-                    || !List.of("USER", "ADMIN").contains(role)) {
-
-                response.sendError(
-                        HttpServletResponse.SC_UNAUTHORIZED,
-                        "Invalid JWT claims"
-                );
-                return;
-            }
-
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(
-                            userId,
-                            null,
-                            List.of(new SimpleGrantedAuthority("ROLE_" + role))
-                    );
-
-            authentication.setDetails(email);
-
-            SecurityContextHolder.getContext()
-                    .setAuthentication(authentication);
-
         } catch (Exception exception) {
             SecurityContextHolder.clearContext();
-
             response.sendError(
                     HttpServletResponse.SC_UNAUTHORIZED,
                     "Invalid or expired JWT"
             );
             return;
         }
+
+        Long userId = claims.get("userId", Long.class);
+        String email = claims.getSubject();
+        String role = claims.get("role", String.class);
+
+        if (userId == null || email == null || role == null
+                || userId <= 0
+                || email.isBlank()
+                || !List.of("USER", "ADMIN").contains(role)) {
+
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Invalid JWT claims"
+            );
+            return;
+        }
+
+        final boolean active;
+
+        try {
+            active = internalUserStatusClient.isUserActive(userId);
+
+        } catch (Exception exception) {
+            SecurityContextHolder.clearContext();
+            response.sendError(
+                    HttpServletResponse.SC_SERVICE_UNAVAILABLE,
+                    "Unable to verify current account status"
+            );
+            return;
+        }
+
+        if (!active) {
+            SecurityContextHolder.clearContext();
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Account is inactive"
+            );
+            return;
+        }
+
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(
+                        userId,
+                        null,
+                        List.of(new SimpleGrantedAuthority("ROLE_" + role))
+                );
+
+        authentication.setDetails(email);
+
+        SecurityContextHolder.getContext()
+                .setAuthentication(authentication);
 
         filterChain.doFilter(request, response);
     }

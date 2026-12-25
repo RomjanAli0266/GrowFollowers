@@ -4,20 +4,20 @@ import com.growfollowers.analytics.dto.SocialAccountResponse;
 import com.growfollowers.analytics.dto.SocialMetrics;
 import com.growfollowers.analytics.entity.AnalyticsSnapshot;
 import com.growfollowers.analytics.provider.SocialMetricsProvider;
-import com.growfollowers.analytics.service.ScheduledAnalyticsService;
-import com.growfollowers.analytics.service.AnalyticsSnapshotService;
 import com.growfollowers.analytics.repository.AnalyticsSnapshotRepository;
+import com.growfollowers.analytics.service.GoalNotificationService;
+import com.growfollowers.analytics.service.ScheduledAnalyticsService;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
+import java.util.Objects;
 
 @Component
 @ConditionalOnProperty(
@@ -30,156 +30,244 @@ public class AnalyticsScheduler {
     private static final Logger logger =
             LoggerFactory.getLogger(AnalyticsScheduler.class);
 
+    private static final String LIVE_API_SOURCE = "LIVE_API";
+
     private final ScheduledAnalyticsService scheduledAnalyticsService;
     private final SocialMetricsProvider socialMetricsProvider;
-    private final AnalyticsSnapshotService analyticsSnapshotService;
     private final AnalyticsSnapshotRepository analyticsSnapshotRepository;
+    private final GoalNotificationService goalNotificationService;
+
+    @Value("${growfollowers.analytics.scheduler.snapshot-interval-minutes:1440}")
+    private long snapshotIntervalMinutes;
 
     public AnalyticsScheduler(
             ScheduledAnalyticsService scheduledAnalyticsService,
             SocialMetricsProvider socialMetricsProvider,
-            AnalyticsSnapshotService analyticsSnapshotService,
-            AnalyticsSnapshotRepository analyticsSnapshotRepository
+            AnalyticsSnapshotRepository analyticsSnapshotRepository,
+            GoalNotificationService goalNotificationService
     ) {
         this.scheduledAnalyticsService = scheduledAnalyticsService;
         this.socialMetricsProvider = socialMetricsProvider;
-        this.analyticsSnapshotService = analyticsSnapshotService;
         this.analyticsSnapshotRepository = analyticsSnapshotRepository;
+        this.goalNotificationService = goalNotificationService;
     }
 
     @Scheduled(
             fixedRateString =
-                    "${growfollowers.analytics.scheduler.fixed-rate:60000}"
+                    "${growfollowers.analytics.scheduler.fixed-rate:300000}"
     )
-    public void runScheduledAnalytics() {
+    public void collectAnalytics() {
 
-        logger.info(
-                "Scheduled analytics task started at: {}",
-                LocalDateTime.now()
-        );
-
-        int processedAccounts = 0;
-        int savedSnapshots = 0;
-        int skippedSnapshots = 0;
+        logger.info("Starting scheduled analytics collection");
 
         try {
             List<SocialAccountResponse> accounts =
                     scheduledAnalyticsService.getConnectedAccounts();
 
-            for (SocialAccountResponse account : accounts) {
-
-                try {
-                    Long userId = account.getUserId();
-                    Long accountId = account.getId();
-                    String platform = account.getPlatform();
-
-                    logger.info(
-                            "Processing accountId={}, userId={}, platform={}",
-                            accountId,
-                            userId,
-                            platform
-                    );
-
-                    processedAccounts++;
-
-                    SocialMetrics metrics =
-                            socialMetricsProvider.fetchMetrics(
-                                    userId,
-                                    accountId,
-                                    platform
-                            );
-
-                    if (metrics == null) {
-                        logger.warn(
-                                "No metrics returned for accountId={}",
-                                accountId
-                        );
-                        continue;
-                    }
-
-                    Optional<AnalyticsSnapshot> latestSnapshot =
-                            analyticsSnapshotRepository
-                                    .findFirstByUserIdAndSocialAccountIdOrderByRecordedAtDesc(
-                                            userId,
-                                            accountId
-                                    );
-
-                    if (latestSnapshot.isPresent()
-                            && isMetricsUnchanged(
-                            latestSnapshot.get(),
-                            metrics
-                    )
-                            && Duration.between(
-                            latestSnapshot.get().getRecordedAt(),
-                            LocalDateTime.now()
-                    ).toHours() < 24) {
-                        skippedSnapshots++;
-
-                        logger.info(
-                                "Skipping duplicate snapshot for accountId={}. Metrics unchanged.",
-                                accountId
-                        );
-
-                        continue;
-                    }
-
-                    analyticsSnapshotService.saveScheduledSnapshot(
-                            userId,
-                            accountId,
-                            platform,
-                            metrics
-                    );
-
-                    savedSnapshots++;
-
-                    logger.info(
-                            "Snapshot saved successfully for accountId={}",
-                            accountId
-                    );
-
-                } catch (Exception exception) {
-                    logger.error(
-                            "Failed processing accountId={}",
-                            account.getId(),
-                            exception
-                    );
-                }
+            if (accounts == null || accounts.isEmpty()) {
+                logger.info("No connected social accounts found");
+                return;
             }
 
-            logger.info(
-                    "Scheduled analytics completed. Users: {}, Accounts: {}, Snapshots saved: {}, Snapshots skipped: {}",
-                    accounts.stream()
-                            .map(SocialAccountResponse::getUserId)
-                            .distinct()
-                            .count(),
-                    processedAccounts,
-                    savedSnapshots,
-                    skippedSnapshots
-            );
+            for (SocialAccountResponse account : accounts) {
+                processAccount(account);
+            }
 
         } catch (Exception exception) {
             logger.error(
-                    "Scheduled analytics task failed",
+                    "Scheduled analytics collection failed",
                     exception
             );
         }
     }
 
-    private boolean isMetricsUnchanged(
+    private void processAccount(SocialAccountResponse account) {
+
+        if (account == null
+                || account.getUserId() == null
+                || account.getId() == null
+                || account.getPlatform() == null) {
+
+            logger.warn("Skipping invalid social account");
+            return;
+        }
+
+        try {
+            Long userId = account.getUserId();
+            Long accountId = account.getId();
+            String platform = account.getPlatform();
+
+            SocialMetrics metrics =
+                    socialMetricsProvider.fetchMetrics(
+                            userId,
+                            accountId,
+                            platform
+                    );
+
+            if (metrics == null || !hasMetrics(metrics)) {
+                logger.warn(
+                        "No metrics returned for accountId={}, platform={}. Skipping snapshot.",
+                        accountId,
+                        platform
+                );
+                return;
+            }
+
+            var latestSnapshot =
+                    analyticsSnapshotRepository
+                            .findFirstByUserIdAndSocialAccountIdOrderByRecordedAtDesc(
+                                    userId,
+                                    accountId
+                            );
+
+            AnalyticsSnapshot previous = latestSnapshot.orElse(null);
+
+            var latestLiveSnapshot =
+                    analyticsSnapshotRepository
+                            .findFirstByUserIdAndSocialAccountIdAndSourceOrderByRecordedAtDesc(
+                                    userId,
+                                    accountId,
+                                    LIVE_API_SOURCE
+                            );
+
+            Long currentFollowers = metrics.getFollowers();
+
+            if (currentFollowers == null) {
+                currentFollowers = latestLiveSnapshot
+                        .map(AnalyticsSnapshot::getFollowers)
+                        .orElse(null);
+            }
+
+            // Check goal completion even when no new snapshot is required.
+            goalNotificationService.checkCompletedGoals(
+                    userId,
+                    accountId,
+                    currentFollowers
+            );
+
+            goalNotificationService.checkFollowerMilestones(
+                    userId,
+                    accountId,
+                    currentFollowers
+            );
+
+            boolean previousIsLive =
+                    previous != null
+                            && LIVE_API_SOURCE.equals(previous.getSource());
+
+            if (previousIsLive) {
+
+                boolean unchanged =
+                        metricsUnchanged(previous, metrics);
+
+                boolean recentlyRecorded =
+                        previous.getRecordedAt() != null
+                                && previous.getRecordedAt().isAfter(
+                                LocalDateTime.now().minusMinutes(
+                                        snapshotIntervalMinutes
+                                )
+                        );
+
+                if (unchanged && recentlyRecorded) {
+                    logger.info(
+                            "Live metrics unchanged for accountId={}. " +
+                                    "Skipping snapshot. Next snapshot eligible after {} minutes.",
+                            accountId,
+                            snapshotIntervalMinutes
+                    );
+                    return;
+                }
+            } else if (previous != null) {
+                logger.info(
+                        "Previous snapshot for accountId={} is not verified live data. Saving a new live snapshot.",
+                        accountId
+                );
+            }
+
+            AnalyticsSnapshot snapshot = new AnalyticsSnapshot(
+                    userId,
+                    accountId,
+                    platform,
+                    resolveMetric(
+                            metrics.getFollowers(),
+                            previousIsLive ? previous.getFollowers() : null
+                    ),
+                    resolveMetric(
+                            metrics.getFollowing(),
+                            previousIsLive ? previous.getFollowing() : null
+                    ),
+                    resolveMetric(
+                            metrics.getTotalPosts(),
+                            previousIsLive ? previous.getTotalPosts() : null
+                    ),
+                    resolveMetric(
+                            metrics.getTotalLikes(),
+                            previousIsLive ? previous.getTotalLikes() : null
+                    ),
+                    resolveMetric(
+                            metrics.getTotalComments(),
+                            previousIsLive ? previous.getTotalComments() : null
+                    ),
+                    resolveMetric(
+                            metrics.getTotalShares(),
+                            previousIsLive ? previous.getTotalShares() : null
+                    ),
+                    resolveMetric(
+                            metrics.getTotalViews(),
+                            previousIsLive ? previous.getTotalViews() : null
+                    )
+            );
+
+            snapshot.setSource(LIVE_API_SOURCE);
+
+            analyticsSnapshotRepository.save(snapshot);
+
+            logger.info(
+                    "Live API snapshot saved successfully for accountId={}, platform={}",
+                    accountId,
+                    platform
+            );
+
+        } catch (Exception exception) {
+            logger.error(
+                    "Failed to process analytics for accountId={}",
+                    account.getId(),
+                    exception
+            );
+        }
+    }
+
+    private Long resolveMetric(Long current, Long previous) {
+        return current != null ? current : previous;
+    }
+
+    private boolean hasMetrics(SocialMetrics metrics) {
+        return metrics.getFollowers() != null
+                || metrics.getFollowing() != null
+                || metrics.getTotalPosts() != null
+                || metrics.getTotalLikes() != null
+                || metrics.getTotalComments() != null
+                || metrics.getTotalShares() != null
+                || metrics.getTotalViews() != null;
+    }
+
+    private boolean metricsUnchanged(
             AnalyticsSnapshot previous,
             SocialMetrics current
     ) {
-
-        return equal(previous.getFollowers(), current.getFollowers())
-                && equal(previous.getFollowing(), current.getFollowing())
-                && equal(previous.getTotalPosts(), current.getTotalPosts())
-                && equal(previous.getTotalLikes(), current.getTotalLikes())
-                && equal(previous.getTotalComments(), current.getTotalComments())
-                && equal(previous.getTotalShares(), current.getTotalShares())
-                && equal(previous.getTotalViews(), current.getTotalViews());
-    }
-
-    private boolean equal(Long previous, Long current) {
-        return java.util.Objects.equals(previous, current);
+        return (current.getFollowers() == null
+                || Objects.equals(previous.getFollowers(), current.getFollowers()))
+                && (current.getFollowing() == null
+                || Objects.equals(previous.getFollowing(), current.getFollowing()))
+                && (current.getTotalPosts() == null
+                || Objects.equals(previous.getTotalPosts(), current.getTotalPosts()))
+                && (current.getTotalLikes() == null
+                || Objects.equals(previous.getTotalLikes(), current.getTotalLikes()))
+                && (current.getTotalComments() == null
+                || Objects.equals(previous.getTotalComments(), current.getTotalComments()))
+                && (current.getTotalShares() == null
+                || Objects.equals(previous.getTotalShares(), current.getTotalShares()))
+                && (current.getTotalViews() == null
+                || Objects.equals(previous.getTotalViews(), current.getTotalViews()));
     }
 }

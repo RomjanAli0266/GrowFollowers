@@ -1,6 +1,7 @@
 package com.growfollowers.analytics;
 
 import com.growfollowers.analytics.client.InternalUserRoleClient;
+import com.growfollowers.analytics.dto.InternalUserRoleResponse;
 import com.growfollowers.analytics.security.JwtAuthenticationFilter;
 import com.growfollowers.analytics.security.JwtService;
 import io.jsonwebtoken.Claims;
@@ -40,24 +41,13 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
-    void rejectsRequestWhenUserServiceCannotVerifyCurrentRole()
+    void rejectsRequestWhenUserServiceCannotVerifyCurrentUserState()
             throws Exception {
 
         Claims claims = mock(Claims.class);
+        prepareValidToken(claims);
 
-        when(jwtService.isTokenValid("valid-token"))
-                .thenReturn(true);
-
-        when(jwtService.extractAllClaims("valid-token"))
-                .thenReturn(claims);
-
-        when(claims.get("userId", Long.class))
-                .thenReturn(1L);
-
-        when(claims.getSubject())
-                .thenReturn("admin@example.com");
-
-        when(internalUserRoleClient.getCurrentRole(1L))
+        when(internalUserRoleClient.getCurrentUserState(1L))
                 .thenThrow(new RuntimeException("User Service unavailable"));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
@@ -70,7 +60,7 @@ class JwtAuthenticationFilterTest {
 
         assertEquals(503, response.getStatus());
 
-        verify(internalUserRoleClient).getCurrentRole(1L);
+        verify(internalUserRoleClient).getCurrentUserState(1L);
         verify(chain, never()).doFilter(any(), any());
     }
 
@@ -79,26 +69,19 @@ class JwtAuthenticationFilterTest {
             throws Exception {
 
         Claims claims = mock(Claims.class);
-
-        when(jwtService.isTokenValid("valid-token"))
-                .thenReturn(true);
-
-        when(jwtService.extractAllClaims("valid-token"))
-                .thenReturn(claims);
-
-        when(claims.get("userId", Long.class))
-                .thenReturn(1L);
-
-        when(claims.getSubject())
-                .thenReturn("user@example.com");
+        prepareValidToken(claims);
 
         // JWT contains an old ADMIN role.
         when(claims.get("role", String.class))
                 .thenReturn("ADMIN");
 
-        // User Service reports the current database role as USER.
-        when(internalUserRoleClient.getCurrentRole(1L))
-                .thenReturn("USER");
+        // User Service reports the current role as USER and account as active.
+        when(internalUserRoleClient.getCurrentUserState(1L))
+                .thenReturn(new InternalUserRoleResponse(
+                        1L,
+                        "USER",
+                        true
+                ));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer valid-token");
@@ -121,7 +104,49 @@ class JwtAuthenticationFilterTest {
                         .getAuthority()
         );
 
-        verify(internalUserRoleClient).getCurrentRole(1L);
+        verify(internalUserRoleClient).getCurrentUserState(1L);
         verify(chain).doFilter(any(), any());
+    }
+
+    @Test
+    void rejectsRequestWhenUserAccountIsInactive()
+            throws Exception {
+
+        Claims claims = mock(Claims.class);
+        prepareValidToken(claims);
+
+        when(internalUserRoleClient.getCurrentUserState(1L))
+                .thenReturn(new InternalUserRoleResponse(
+                        1L,
+                        "USER",
+                        false
+                ));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer valid-token");
+
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(request, response, chain);
+
+        assertEquals(401, response.getStatus());
+
+        verify(internalUserRoleClient).getCurrentUserState(1L);
+        verify(chain, never()).doFilter(any(), any());
+    }
+
+    private void prepareValidToken(Claims claims) {
+        when(jwtService.isTokenValid("valid-token"))
+                .thenReturn(true);
+
+        when(jwtService.extractAllClaims("valid-token"))
+                .thenReturn(claims);
+
+        when(claims.get("userId", Long.class))
+                .thenReturn(1L);
+
+        when(claims.getSubject())
+                .thenReturn("admin@example.com");
     }
 }

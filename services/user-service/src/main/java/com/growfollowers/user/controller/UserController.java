@@ -4,6 +4,10 @@ package com.growfollowers.user.controller;
 import com.growfollowers.user.dto.*;
 import com.growfollowers.user.service.UserService;
 
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
+import java.util.List;
+
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -11,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/users")
@@ -54,6 +59,18 @@ public class UserController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/referral-code")
+    public ResponseEntity<Map<String, String>> getReferralCode(
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        String referralCode =
+                userService.getOrCreateReferralCode(
+                        userDetails.getUsername());
+
+        return ResponseEntity.ok(
+                Map.of("referralCode", referralCode));
+    }
+
     // Update authenticated user's profile
     @PutMapping("/profile")
     public ResponseEntity<UserResponse> updateProfile(
@@ -88,6 +105,24 @@ public class UserController {
 
         DashboardStatsResponse response =
                 userService.getDashboardStats();
+
+        return ResponseEntity.ok(response);
+    }
+
+    // Admin dashboard registration trends
+    @GetMapping("/dashboard/registration-trends")
+    public ResponseEntity<List<RegistrationTrendResponse>>
+    getRegistrationTrends(
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate startDate,
+
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate endDate) {
+
+        List<RegistrationTrendResponse> response =
+                userService.getRegistrationTrends(startDate, endDate);
 
         return ResponseEntity.ok(response);
     }

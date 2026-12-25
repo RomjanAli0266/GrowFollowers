@@ -23,3 +23,5 @@ Desktop.ini
 
 # Operating system files
 .DS_Store
+# Database backups - never commit
+backups/

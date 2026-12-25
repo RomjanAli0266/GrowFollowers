@@ -1,9 +1,10 @@
-
 package com.growfollowers.user.config;
 
+import com.growfollowers.user.security.InternalApiKeyFilter;
 import com.growfollowers.user.security.JwtAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -17,10 +18,13 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final InternalApiKeyFilter internalApiKeyFilter;
 
     public SecurityConfig(
-            JwtAuthenticationFilter jwtAuthenticationFilter) {
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            InternalApiKeyFilter internalApiKeyFilter) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.internalApiKeyFilter = internalApiKeyFilter;
     }
 
     @Bean
@@ -29,6 +33,7 @@ public class SecurityConfig {
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
+
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, authException) -> {
                             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -64,15 +69,17 @@ public class SecurityConfig {
                                 "/actuator/info"
                         ).permitAll()
 
-                                .requestMatchers("/api/admin/**")
-                                .hasRole("ADMIN")
+                        .requestMatchers("/internal/**")
+                        .hasRole("INTERNAL")
 
-                             // Only ADMIN can access dashboard statistics
-                                .requestMatchers("/api/users/dashboard/**")
-                                .hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**")
+                        .hasRole("ADMIN")
 
-                                .requestMatchers("/api/users/**")
-                                .hasAnyRole("USER", "ADMIN")
+                        .requestMatchers("/api/users/dashboard/**")
+                        .hasRole("ADMIN")
+
+                        .requestMatchers("/api/users/**")
+                        .hasAnyRole("USER", "ADMIN")
 
                         .anyRequest().authenticated()
                 )
@@ -80,8 +87,25 @@ public class SecurityConfig {
                 .addFilterBefore(
                         jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class
+                )
+
+                .addFilterAfter(
+                        internalApiKeyFilter,
+                        JwtAuthenticationFilter.class
                 );
 
         return http.build();
+    }
+
+    @Bean
+    public FilterRegistrationBean<InternalApiKeyFilter>
+    internalApiKeyFilterRegistration() {
+
+        FilterRegistrationBean<InternalApiKeyFilter> registration =
+                new FilterRegistrationBean<>(internalApiKeyFilter);
+
+        registration.setEnabled(false);
+
+        return registration;
     }
 }

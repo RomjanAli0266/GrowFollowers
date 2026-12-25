@@ -13,11 +13,11 @@ public class FacebookOAuthService {
     @Value("${meta.app-id}")
     private String appId;
 
+    @Value("${meta.facebook.config-id}")
+    private String configId;
+
     @Value("${meta.facebook.redirect-uri}")
     private String redirectUri;
-
-    @Value("${meta.graph-api-version}")
-    private String graphApiVersion;
 
     public FacebookOAuthService(
             InstagramOAuthStateService stateService) {
@@ -41,19 +41,15 @@ public class FacebookOAuthService {
 
         return UriComponentsBuilder
                 .fromUriString(
-                        "https://www.facebook.com/"
-                                + graphApiVersion
-                                + "/dialog/oauth"
+                        "https://www.facebook.com/dialog/oauth"
                 )
                 .queryParam("client_id", appId)
+                .queryParam("config_id", configId)
+                .queryParam("display", "popup")
+                .queryParam("override_default_response_type", "true")
                 .queryParam("redirect_uri", redirectUri)
-                .queryParam(
-                        "scope",
-                        "pages_show_list,pages_read_engagement"
-                )
                 .queryParam("response_type", "code")
                 .queryParam("state", state)
-                .queryParam("auth_type", "rerequest")
                 .build()
                 .encode()
                 .toUriString();

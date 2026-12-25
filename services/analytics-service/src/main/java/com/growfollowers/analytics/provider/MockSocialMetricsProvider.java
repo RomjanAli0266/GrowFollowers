@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(
         name = "growfollowers.analytics.provider",
         havingValue = "mock",
-        matchIfMissing = true
+        matchIfMissing = false
 )
 public class MockSocialMetricsProvider implements SocialMetricsProvider {
 

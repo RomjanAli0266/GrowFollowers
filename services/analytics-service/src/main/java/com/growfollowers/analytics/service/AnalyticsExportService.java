@@ -1,9 +1,13 @@
+
 package com.growfollowers.analytics.service;
 
+import com.growfollowers.analytics.dto.SocialAccountResponse;
 import com.growfollowers.analytics.entity.AnalyticsSnapshot;
 import com.growfollowers.analytics.repository.AnalyticsSnapshotRepository;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -21,63 +25,144 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class AnalyticsExportService {
 
-    private final AnalyticsSnapshotRepository repository;
+    private static final String LIVE_API_SOURCE = "LIVE_API";
 
-    public AnalyticsExportService(AnalyticsSnapshotRepository repository) {
+    private final AnalyticsSnapshotRepository repository;
+    private final ScheduledAnalyticsService scheduledAnalyticsService;
+
+    public AnalyticsExportService(
+            AnalyticsSnapshotRepository repository,
+            ScheduledAnalyticsService scheduledAnalyticsService) {
+
         this.repository = repository;
+        this.scheduledAnalyticsService = scheduledAnalyticsService;
     }
 
-    // Get all records or records within a date range
+    private Set<Long> getConnectedAccountIds(Long userId) {
+
+        return scheduledAnalyticsService.getConnectedAccounts()
+                .stream()
+                .filter(account -> userId.equals(account.getUserId()))
+                .filter(account -> account.getId() != null)
+                .map(SocialAccountResponse::getId)
+                .collect(Collectors.toSet());
+    }
+
+    private void requireConnectedAccount(
+            Long userId,
+            Long socialAccountId) {
+
+        if (socialAccountId == null ||
+                !getConnectedAccountIds(userId).contains(socialAccountId)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Connected social media account not found"
+            );
+        }
+    }
+
+    /*
+     * Returns only verified LIVE_API snapshots belonging
+     * to the user's currently connected social accounts.
+     *
+     * MANUAL and null-source historical snapshots are excluded.
+     */
+    private List<AnalyticsSnapshot> getConnectedSnapshots(Long userId) {
+
+        Set<Long> connectedAccountIds = getConnectedAccountIds(userId);
+
+        return repository.findByUserIdOrderByRecordedAtDesc(userId)
+                .stream()
+                .filter(snapshot ->
+                        connectedAccountIds.contains(
+                                snapshot.getSocialAccountId()
+                        ))
+                .filter(snapshot ->
+                        LIVE_API_SOURCE.equals(snapshot.getSource())
+                )
+                .toList();
+    }
+
     private List<AnalyticsSnapshot> getSnapshots(
             Long userId,
             LocalDateTime startDate,
-            LocalDateTime endDate
-    ) {
+            LocalDateTime endDate) {
 
-        if (startDate == null || endDate == null) {
-            throw new IllegalArgumentException(
-                    "Start date and end date are required"
-            );
-        }
+        validateDateRange(startDate, endDate);
 
-        if (startDate.isAfter(endDate)) {
-            throw new IllegalArgumentException(
-                    "Start date cannot be after end date"
-            );
-        }
-
-        return repository
-                .findByUserIdAndRecordedAtBetweenOrderByRecordedAtDesc(
-                        userId,
-                        startDate,
-                        endDate
-                );
+        return getConnectedSnapshots(userId)
+                .stream()
+                .filter(snapshot ->
+                        snapshot.getRecordedAt() != null &&
+                                !snapshot.getRecordedAt().isBefore(startDate) &&
+                                !snapshot.getRecordedAt().isAfter(endDate))
+                .toList();
     }
 
-    // CSV export - all records
+    private List<AnalyticsSnapshot> getAccountSnapshots(
+            Long userId,
+            Long socialAccountId) {
+
+        requireConnectedAccount(userId, socialAccountId);
+
+        return getConnectedSnapshots(userId)
+                .stream()
+                .filter(snapshot ->
+                        socialAccountId.equals(snapshot.getSocialAccountId()))
+                .toList();
+    }
+
+    private List<AnalyticsSnapshot> getAccountSnapshots(
+            Long userId,
+            Long socialAccountId,
+            LocalDateTime startDate,
+            LocalDateTime endDate) {
+
+        validateDateRange(startDate, endDate);
+
+        return getAccountSnapshots(userId, socialAccountId)
+                .stream()
+                .filter(snapshot ->
+                        snapshot.getRecordedAt() != null &&
+                                !snapshot.getRecordedAt().isBefore(startDate) &&
+                                !snapshot.getRecordedAt().isAfter(endDate))
+                .toList();
+    }
+
+    private void validateDateRange(
+            LocalDateTime startDate,
+            LocalDateTime endDate) {
+
+        if (startDate == null || endDate == null ||
+                startDate.isAfter(endDate)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Start date must be before or equal to end date"
+            );
+        }
+    }
+
+    // CSV export - all connected accounts
     public String exportUserAnalyticsToCsv(Long userId) {
 
-        List<AnalyticsSnapshot> snapshots =
-                repository.findByUserIdOrderByRecordedAtDesc(userId);
-
-        return generateCsv(snapshots);
+        return generateCsv(getConnectedSnapshots(userId));
     }
 
     // CSV export - date range
     public String exportUserAnalyticsToCsv(
             Long userId,
             LocalDateTime startDate,
-            LocalDateTime endDate
-    ) {
+            LocalDateTime endDate) {
 
-        List<AnalyticsSnapshot> snapshots =
-                getSnapshots(userId, startDate, endDate);
-
-        return generateCsv(snapshots);
+        return generateCsv(getSnapshots(userId, startDate, endDate));
     }
 
     private String generateCsv(List<AnalyticsSnapshot> snapshots) {
@@ -107,26 +192,19 @@ public class AnalyticsExportService {
         return csv.toString();
     }
 
-    // Excel export - all records
+    // Excel export - all connected accounts
     public byte[] exportUserAnalyticsToExcel(Long userId) {
 
-        List<AnalyticsSnapshot> snapshots =
-                repository.findByUserIdOrderByRecordedAtDesc(userId);
-
-        return generateExcel(snapshots);
+        return generateExcel(getConnectedSnapshots(userId));
     }
 
     // Excel export - date range
     public byte[] exportUserAnalyticsToExcel(
             Long userId,
             LocalDateTime startDate,
-            LocalDateTime endDate
-    ) {
+            LocalDateTime endDate) {
 
-        List<AnalyticsSnapshot> snapshots =
-                getSnapshots(userId, startDate, endDate);
-
-        return generateExcel(snapshots);
+        return generateExcel(getSnapshots(userId, startDate, endDate));
     }
 
     private byte[] generateExcel(List<AnalyticsSnapshot> snapshots) {
@@ -179,6 +257,7 @@ public class AnalyticsExportService {
                 row.createCell(0).setCellValue(snapshot.getId());
                 row.createCell(1).setCellValue(snapshot.getSocialAccountId());
                 row.createCell(2).setCellValue(snapshot.getPlatform());
+
                 setNumericCell(row, 3, snapshot.getFollowers());
                 setNumericCell(row, 4, snapshot.getFollowing());
                 setNumericCell(row, 5, snapshot.getTotalPosts());
@@ -188,7 +267,9 @@ public class AnalyticsExportService {
                 setNumericCell(row, 9, snapshot.getTotalViews());
 
                 row.createCell(10).setCellValue(
-                        snapshot.getRecordedAt().toString()
+                        snapshot.getRecordedAt() == null
+                                ? ""
+                                : snapshot.getRecordedAt().toString()
                 );
             }
 
@@ -209,26 +290,19 @@ public class AnalyticsExportService {
         }
     }
 
-    // PDF export - all records
+    // PDF export - all connected accounts
     public byte[] exportUserAnalyticsToPdf(Long userId) {
 
-        List<AnalyticsSnapshot> snapshots =
-                repository.findByUserIdOrderByRecordedAtDesc(userId);
-
-        return generatePdf(snapshots);
+        return generatePdf(getConnectedSnapshots(userId));
     }
 
     // PDF export - date range
     public byte[] exportUserAnalyticsToPdf(
             Long userId,
             LocalDateTime startDate,
-            LocalDateTime endDate
-    ) {
+            LocalDateTime endDate) {
 
-        List<AnalyticsSnapshot> snapshots =
-                getSnapshots(userId, startDate, endDate);
-
-        return generatePdf(snapshots);
+        return generatePdf(getSnapshots(userId, startDate, endDate));
     }
 
     private byte[] generatePdf(List<AnalyticsSnapshot> snapshots) {
@@ -343,59 +417,14 @@ public class AnalyticsExportService {
         }
     }
 
-
-    // Get all snapshots for one account owned by the logged-in user
-    private List<AnalyticsSnapshot> getAccountSnapshots(
-            Long userId,
-            Long socialAccountId
-    ) {
-
-        return repository
-                .findByUserIdAndSocialAccountIdOrderByRecordedAtDesc(
-                        userId,
-                        socialAccountId
-                );
-    }
-
-    // Get account snapshots within a date range
-    private List<AnalyticsSnapshot> getAccountSnapshots(
-            Long userId,
-            Long socialAccountId,
-            LocalDateTime startDate,
-            LocalDateTime endDate
-    ) {
-
-        if (startDate == null || endDate == null) {
-            throw new IllegalArgumentException(
-                    "Start date and end date are required"
-            );
-        }
-
-        if (startDate.isAfter(endDate)) {
-            throw new IllegalArgumentException(
-                    "Start date cannot be after end date"
-            );
-        }
-
-        return repository
-                .findByUserIdAndSocialAccountIdAndRecordedAtBetweenOrderByRecordedAtAsc(
-                        userId,
-                        socialAccountId,
-                        startDate,
-                        endDate
-                );
-    }
-
     // CSV export - specific account
     public String exportAccountAnalyticsToCsv(
             Long userId,
-            Long socialAccountId
-    ) {
+            Long socialAccountId) {
 
-        List<AnalyticsSnapshot> snapshots =
-                getAccountSnapshots(userId, socialAccountId);
-
-        return generateCsv(snapshots);
+        return generateCsv(
+                getAccountSnapshots(userId, socialAccountId)
+        );
     }
 
     // CSV export - specific account and date range
@@ -403,30 +432,26 @@ public class AnalyticsExportService {
             Long userId,
             Long socialAccountId,
             LocalDateTime startDate,
-            LocalDateTime endDate
-    ) {
+            LocalDateTime endDate) {
 
-        List<AnalyticsSnapshot> snapshots =
+        return generateCsv(
                 getAccountSnapshots(
                         userId,
                         socialAccountId,
                         startDate,
                         endDate
-                );
-
-        return generateCsv(snapshots);
+                )
+        );
     }
 
     // Excel export - specific account
     public byte[] exportAccountAnalyticsToExcel(
             Long userId,
-            Long socialAccountId
-    ) {
+            Long socialAccountId) {
 
-        List<AnalyticsSnapshot> snapshots =
-                getAccountSnapshots(userId, socialAccountId);
-
-        return generateExcel(snapshots);
+        return generateExcel(
+                getAccountSnapshots(userId, socialAccountId)
+        );
     }
 
     // Excel export - specific account and date range
@@ -434,30 +459,26 @@ public class AnalyticsExportService {
             Long userId,
             Long socialAccountId,
             LocalDateTime startDate,
-            LocalDateTime endDate
-    ) {
+            LocalDateTime endDate) {
 
-        List<AnalyticsSnapshot> snapshots =
+        return generateExcel(
                 getAccountSnapshots(
                         userId,
                         socialAccountId,
                         startDate,
                         endDate
-                );
-
-        return generateExcel(snapshots);
+                )
+        );
     }
 
     // PDF export - specific account
     public byte[] exportAccountAnalyticsToPdf(
             Long userId,
-            Long socialAccountId
-    ) {
+            Long socialAccountId) {
 
-        List<AnalyticsSnapshot> snapshots =
-                getAccountSnapshots(userId, socialAccountId);
-
-        return generatePdf(snapshots);
+        return generatePdf(
+                getAccountSnapshots(userId, socialAccountId)
+        );
     }
 
     // PDF export - specific account and date range
@@ -465,26 +486,24 @@ public class AnalyticsExportService {
             Long userId,
             Long socialAccountId,
             LocalDateTime startDate,
-            LocalDateTime endDate
-    ) {
+            LocalDateTime endDate) {
 
-        List<AnalyticsSnapshot> snapshots =
+        return generatePdf(
                 getAccountSnapshots(
                         userId,
                         socialAccountId,
                         startDate,
                         endDate
-                );
-
-        return generatePdf(snapshots);
+                )
+        );
     }
 
     private void setNumericCell(Row row, int column, Long value) {
+
         Cell cell = row.createCell(column);
 
         if (value != null) {
             cell.setCellValue(value.doubleValue());
         }
     }
-
 }

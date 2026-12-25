@@ -1,6 +1,8 @@
 
 package com.growfollowers.analytics.security;
 
+import com.growfollowers.analytics.client.InternalUserRoleClient;
+import com.growfollowers.analytics.dto.InternalUserRoleResponse;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -15,14 +17,19 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final InternalUserRoleClient internalUserRoleClient;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            InternalUserRoleClient internalUserRoleClient) {
         this.jwtService = jwtService;
+        this.internalUserRoleClient = internalUserRoleClient;
     }
 
     @Override
@@ -34,8 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         SecurityContextHolder.clearContext();
 
-        String authHeader =
-                request.getHeader(HttpHeaders.AUTHORIZATION);
+        String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
@@ -43,6 +49,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String token = authHeader.substring(7);
+        Claims claims;
 
         try {
             if (!jwtService.isTokenValid(token)) {
@@ -53,43 +60,78 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
-            Claims claims = jwtService.extractAllClaims(token);
-
-            Long userId = claims.get("userId", Long.class);
-            String email = claims.getSubject();
-            String role = claims.get("role", String.class);
-
-            if (userId == null || email == null || role == null) {
-                response.sendError(
-                        HttpServletResponse.SC_UNAUTHORIZED,
-                        "Invalid token claims"
-                );
-                return;
-            }
-
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(
-                            userId,
-                            null,
-                            List.of(
-                                    new SimpleGrantedAuthority("ROLE_" + role)
-                            )
-                    );
-
-            authentication.setDetails(email);
-
-            SecurityContextHolder.getContext()
-                    .setAuthentication(authentication);
-
-            filterChain.doFilter(request, response);
+            claims = jwtService.extractAllClaims(token);
 
         } catch (Exception exception) {
             SecurityContextHolder.clearContext();
-
             response.sendError(
                     HttpServletResponse.SC_UNAUTHORIZED,
-                    "Invalid or expired token"
+                    "Invalid token"
             );
+            return;
         }
+
+        Long userId = claims.get("userId", Long.class);
+        String email = claims.getSubject();
+
+        if (userId == null || email == null) {
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Invalid token claims"
+            );
+            return;
+        }
+
+        InternalUserRoleResponse userState;
+
+        try {
+            userState = internalUserRoleClient.getCurrentUserState(userId);
+
+        } catch (Exception exception) {
+            SecurityContextHolder.clearContext();
+            response.sendError(
+                    HttpServletResponse.SC_SERVICE_UNAVAILABLE,
+                    "Unable to verify current user status"
+            );
+            return;
+        }
+
+        if (!Boolean.TRUE.equals(userState.active())) {
+            SecurityContextHolder.clearContext();
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Account is inactive"
+            );
+            return;
+        }
+
+        String currentRole = userState.role().toUpperCase(Locale.ROOT);
+
+        if (!"ADMIN".equals(currentRole)
+                && !"USER".equals(currentRole)) {
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Invalid user role"
+            );
+            return;
+        }
+
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(
+                        userId,
+                        null,
+                        List.of(
+                                new SimpleGrantedAuthority(
+                                        "ROLE_" + currentRole
+                                )
+                        )
+                );
+
+        authentication.setDetails(email);
+
+        SecurityContextHolder.getContext()
+                .setAuthentication(authentication);
+
+        filterChain.doFilter(request, response);
     }
 }

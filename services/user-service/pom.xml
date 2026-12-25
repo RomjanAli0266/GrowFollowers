@@ -81,6 +81,12 @@
 			<scope>test</scope>
 		</dependency>
 
+		<!-- In-memory database for tests only -->
+		<dependency>
+			<groupId>com.h2database</groupId>
+			<artifactId>h2</artifactId>
+			<scope>test</scope>
+		</dependency>
 
 		<!-- JWT API -->
 		<dependency>
@@ -105,6 +111,12 @@
 			<scope>runtime</scope>
 		</dependency>
 
+		<!-- Spring MVC testing support -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
 
 	</dependencies>
 

@@ -11,6 +11,10 @@ import java.time.LocalDateTime;
                 @UniqueConstraint(
                         name = "uk_user_platform_username",
                         columnNames = {"user_id", "platform", "username"}
+                ),
+                @UniqueConstraint(
+                        name = "uk_user_platform_account_id",
+                        columnNames = {"user_id", "platform", "platform_account_id"}
                 )
         }
 )

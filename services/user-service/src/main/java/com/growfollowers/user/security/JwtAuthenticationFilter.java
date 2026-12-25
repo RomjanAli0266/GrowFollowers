@@ -16,7 +16,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Collections;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -60,8 +59,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 User user = userRepository.findByEmail(email)
                         .orElse(null);
 
-                if (user != null &&
-                        jwtService.isTokenValid(jwt, user)) {
+                // Check current database status on every authenticated request.
+                if (user != null
+                        && user.isActive()
+                        && jwtService.isTokenValid(jwt, user)) {
 
                     UserDetails userDetails =
                             org.springframework.security.core.userdetails.User

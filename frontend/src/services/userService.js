@@ -21,3 +21,9 @@ export const changeUserPassword = async (passwordData) => {
   );
   return response.data;
 };
+
+// Fetch or generate the current user's referral code
+export const getReferralCode = async () => {
+  const response = await api.get("/api/users/referral-code");
+  return response.data;
+};

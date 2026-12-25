@@ -21,6 +21,9 @@ public class AnalyticsSnapshot {
     @Column(nullable = false, length = 30)
     private String platform;
 
+    @Column(length = 30)
+    private String source;
+
     // Nullable because some platforms do not provide every metric.
     private Long followers;
 
@@ -99,6 +102,14 @@ public class AnalyticsSnapshot {
 
     public void setPlatform(String platform) {
         this.platform = platform;
+    }
+
+    public String getSource() {
+        return source;
+    }
+
+    public void setSource(String source) {
+        this.source = source;
     }
 
     public Long getFollowers() {

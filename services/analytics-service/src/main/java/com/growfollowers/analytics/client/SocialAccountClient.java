@@ -1,6 +1,7 @@
 package com.growfollowers.analytics.client;
 
 import com.growfollowers.analytics.dto.SocialAccountResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -13,9 +14,12 @@ public class SocialAccountClient {
 
     private final RestClient restClient;
 
-    public SocialAccountClient() {
+    public SocialAccountClient(
+            @Value("${social.service.base-url:http://localhost:8082}")
+            String socialServiceBaseUrl
+    ) {
         this.restClient = RestClient.builder()
-                .baseUrl("http://localhost:8082")
+                .baseUrl(socialServiceBaseUrl)
                 .build();
     }
 

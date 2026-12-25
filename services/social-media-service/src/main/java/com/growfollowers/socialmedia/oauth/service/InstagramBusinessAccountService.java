@@ -1,8 +1,10 @@
 
 package com.growfollowers.socialmedia.oauth.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.growfollowers.socialmedia.oauth.dto.InstagramBusinessAccountResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -23,16 +25,26 @@ public class InstagramBusinessAccountService {
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
 
+    @Autowired
     public InstagramBusinessAccountService(ObjectMapper objectMapper) {
-        this.httpClient = HttpClient.newHttpClient();
+        this(objectMapper, HttpClient.newHttpClient());
+    }
+
+    InstagramBusinessAccountService(
+            ObjectMapper objectMapper,
+            HttpClient httpClient) {
+
         this.objectMapper = objectMapper;
+        this.httpClient = httpClient;
     }
 
     public InstagramBusinessAccountResponse getAssignedAccounts(
-            String accessToken
-    ) {
+            String accessToken) {
+
         if (accessToken == null || accessToken.isBlank()) {
-            throw new IllegalArgumentException("Instagram access token is missing.");
+            throw new IllegalArgumentException(
+                    "Instagram access token is missing."
+            );
         }
 
         try {
@@ -50,6 +62,7 @@ public class InstagramBusinessAccountService {
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
+                    .header("Accept", "application/json")
                     .GET()
                     .build();
 
@@ -58,10 +71,12 @@ public class InstagramBusinessAccountService {
                     HttpResponse.BodyHandlers.ofString()
             );
 
-            if (response.statusCode() != 200) {
-                throw new IllegalStateException(
-                        "Meta Graph API returned HTTP "
-                                + response.statusCode()
+            if (response.statusCode() < 200
+                    || response.statusCode() >= 300) {
+
+                throw createMetaApiException(
+                        response.statusCode(),
+                        response.body()
                 );
             }
 
@@ -79,18 +94,77 @@ public class InstagramBusinessAccountService {
 
             return result;
 
-        } catch (IOException exception) {
-            throw new IllegalStateException(
-                    "Could not read the Meta Graph API response.",
-                    exception
-            );
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
 
-            throw new IllegalStateException(
+            throw new MetaApiException(
+                    false,
                     "The Meta Graph API request was interrupted.",
                     exception
             );
+
+        } catch (IOException exception) {
+            throw new MetaApiException(
+                    false,
+                    "Could not read the Meta Graph API response.",
+                    exception
+            );
+        }
+    }
+
+    private MetaApiException createMetaApiException(
+            int statusCode,
+            String responseBody) {
+
+        boolean invalidToken = false;
+
+        try {
+            JsonNode error = objectMapper
+                    .readTree(responseBody)
+                    .path("error");
+
+            String errorType = error.path("type").asText("");
+            int errorCode = error.path("code").asInt(-1);
+            int errorSubcode = error.path("error_subcode").asInt(-1);
+
+            invalidToken =
+                    "OAuthException".equalsIgnoreCase(errorType)
+                            && (errorCode == 190
+                            || errorSubcode == 458
+                            || errorSubcode == 463
+                            || errorSubcode == 467);
+
+        } catch (Exception ignored) {
+            // An unreadable error body is treated as a generic Meta failure.
+        }
+
+        return new MetaApiException(
+                invalidToken,
+                "Meta Graph API request failed with HTTP " + statusCode + "."
+        );
+    }
+
+    public static class MetaApiException extends RuntimeException {
+
+        private final boolean invalidAccessToken;
+
+        public MetaApiException(
+                boolean invalidAccessToken,
+                String message) {
+            super(message);
+            this.invalidAccessToken = invalidAccessToken;
+        }
+
+        public MetaApiException(
+                boolean invalidAccessToken,
+                String message,
+                Throwable cause) {
+            super(message, cause);
+            this.invalidAccessToken = invalidAccessToken;
+        }
+
+        public boolean isInvalidAccessToken() {
+            return invalidAccessToken;
         }
     }
 }

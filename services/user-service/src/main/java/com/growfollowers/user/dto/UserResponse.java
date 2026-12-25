@@ -1,7 +1,7 @@
+
 package com.growfollowers.user.dto;
 
 import java.time.LocalDateTime;
-
 
 public class UserResponse {
 
@@ -10,6 +10,8 @@ public class UserResponse {
     private String email;
     private String role;
     private LocalDateTime createdAt;
+    private boolean active;
+    private String acquisitionSource;
 
     public UserResponse() {
     }
@@ -21,11 +23,36 @@ public class UserResponse {
             String role,
             LocalDateTime createdAt
     ) {
+        this(id, fullName, email, role, createdAt, true, "UNKNOWN");
+    }
+
+    public UserResponse(
+            Long id,
+            String fullName,
+            String email,
+            String role,
+            LocalDateTime createdAt,
+            boolean active
+    ) {
+        this(id, fullName, email, role, createdAt, active, "UNKNOWN");
+    }
+
+    public UserResponse(
+            Long id,
+            String fullName,
+            String email,
+            String role,
+            LocalDateTime createdAt,
+            boolean active,
+            String acquisitionSource
+    ) {
         this.id = id;
         this.fullName = fullName;
         this.email = email;
         this.role = role;
         this.createdAt = createdAt;
+        this.active = active;
+        this.acquisitionSource = acquisitionSource;
     }
 
     public Long getId() {
@@ -66,5 +93,21 @@ public class UserResponse {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    public String getAcquisitionSource() {
+        return acquisitionSource;
+    }
+
+    public void setAcquisitionSource(String acquisitionSource) {
+        this.acquisitionSource = acquisitionSource;
     }
 }

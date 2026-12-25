@@ -1,3 +1,4 @@
+
 package com.growfollowers.user.dto;
 
 import jakarta.validation.constraints.Email;
@@ -19,6 +20,12 @@ public class RegisterRequest {
     @Size(min = 8, max = 100,
             message = "Password must be between 8 and 100 characters")
     private String password;
+
+    @Size(max = 30, message = "Acquisition source is too long")
+    private String acquisitionSource;
+
+    @Size(max = 20, message = "Referral code cannot exceed 20 characters")
+    private String referralCode;
 
     public RegisterRequest() {
     }
@@ -45,5 +52,21 @@ public class RegisterRequest {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public String getAcquisitionSource() {
+        return acquisitionSource;
+    }
+
+    public void setAcquisitionSource(String acquisitionSource) {
+        this.acquisitionSource = acquisitionSource;
+    }
+
+    public String getReferralCode() {
+        return referralCode;
+    }
+
+    public void setReferralCode(String referralCode) {
+        this.referralCode = referralCode;
     }
 }

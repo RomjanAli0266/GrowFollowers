@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   LineChart,
@@ -9,6 +9,7 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  Legend,
 } from "recharts";
 
 import {
@@ -52,73 +53,120 @@ function Analytics() {
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState("");
 
-  const loadAnalytics = async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const [
-        dashboardData,
-        summaryData,
-        platformData,
-      ] = await Promise.all([
-        getAnalyticsDashboard(),
-        getAnalyticsSummary(),
-        getPlatformComparison(),
-      ]);
-
-      setDashboard(dashboardData);
-      setSummary(summaryData);
-
-      setPlatforms(
-        Array.isArray(platformData) ? platformData : []
-      );
-
-      const accountPerformances =
-        dashboardData.accountPerformances || [];
-
-      if (accountPerformances.length > 0) {
-        try {
-          const accountId =
-            accountPerformances[0].socialAccountId;
-
-          const history =
-            await getAccountAnalyticsHistory(accountId);
-
-          setGrowthHistory(
-            Array.isArray(history) ? history : []
-          );
-        } catch (historyError) {
-          console.error("Follower history error:", historyError);
-          setGrowthHistory([]);
+  const loadAnalytics = useCallback(
+    async (showLoading = true, isActive = () => true) => {
+      try {
+        if (showLoading) {
+          setLoading(true);
+          setError("");
         }
-      } else {
-        setGrowthHistory([]);
-      }
-    } catch (err) {
-      console.error("Analytics loading error:", err);
 
-      if (
-        err.response?.status === 401 ||
-        err.response?.status === 403
-      ) {
-        logoutUser();
-        navigate("/", { replace: true });
-        return;
-      }
+        const [
+          dashboardData,
+          summaryData,
+          platformData,
+        ] = await Promise.all([
+          getAnalyticsDashboard(),
+          getAnalyticsSummary(),
+          getPlatformComparison(),
+        ]);
 
-      setError(
-        err.response?.data?.message ||
-          t("analyticsLoadError")
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+        if (!isActive()) {
+          return;
+        }
+
+        setDashboard(dashboardData);
+        setSummary(summaryData);
+
+        setPlatforms(
+          Array.isArray(platformData) ? platformData : []
+        );
+
+        const accountPerformances =
+          dashboardData.accountPerformances || [];
+
+        const historyResults = await Promise.allSettled(
+          accountPerformances.map(async (account) => {
+            const history = await getAccountAnalyticsHistory(
+              account.socialAccountId
+            );
+
+            return {
+              accountId: account.socialAccountId,
+              platform: account.platform,
+              history: Array.isArray(history) ? history : [],
+            };
+          })
+        );
+
+        if (!isActive()) {
+          return;
+        }
+
+        const combinedHistory = historyResults
+          .filter((result) => result.status === "fulfilled")
+          .flatMap((result) =>
+            result.value.history.map((snapshot) => ({
+              ...snapshot,
+              accountId: result.value.accountId,
+              platform: result.value.platform,
+            }))
+          );
+
+        setGrowthHistory(combinedHistory);
+
+        const failedHistories = historyResults.filter(
+          (result) => result.status === "rejected"
+        );
+
+        if (failedHistories.length > 0) {
+          console.error(
+            "Some account histories could not be loaded:",
+            failedHistories
+          );
+        }
+      } catch (err) {
+        console.error("Analytics loading error:", err);
+
+        if (!isActive()) {
+          return;
+        }
+
+        if (
+          err.response?.status === 401 ||
+          err.response?.status === 403
+        ) {
+          logoutUser();
+          navigate("/", { replace: true });
+          return;
+        }
+
+        setError(
+          err.response?.data?.message ||
+            t("analyticsLoadError")
+        );
+      } finally {
+        if (isActive()) {
+          setLoading(false);
+        }
+      }
+    },
+    [navigate, t]
+  );
 
   useEffect(() => {
-    loadAnalytics();
-  }, []);
+    let active = true;
+
+    Promise.resolve().then(() => {
+      if (active) {
+        loadAnalytics(false, () => active);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [loadAnalytics]);
 
   const handleExport = async (format) => {
     try {
@@ -161,30 +209,78 @@ function Analytics() {
         : "en-IN";
 
   const formatNumber = (value) =>
-    Number(value || 0).toLocaleString(locale);
+    value == null
+      ? "N/A"
+      : Number(value).toLocaleString(locale);
 
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - growthRange);
 
-  const chartData = [...growthHistory]
-    .filter((snapshot) => {
-      return new Date(snapshot.recordedAt) >= cutoffDate;
-    })
+  const chartAccounts = [
+    ...new Map(
+      growthHistory.map((snapshot) => [
+        snapshot.accountId,
+        {
+          accountId: snapshot.accountId,
+          platform: snapshot.platform,
+        },
+      ])
+    ).values(),
+  ];
+
+  const chartColors = [
+    "#8b5cf6",
+    "#06b6d4",
+    "#f59e0b",
+    "#22c55e",
+    "#ec4899",
+    "#3b82f6",
+  ];
+
+  const chartSnapshots = growthHistory
+    .filter(
+      (snapshot) =>
+        snapshot.recordedAt &&
+        snapshot.followers != null &&
+        new Date(snapshot.recordedAt) >= cutoffDate
+    )
     .sort(
       (a, b) =>
         new Date(a.recordedAt) -
         new Date(b.recordedAt)
-    )
-    .map((snapshot) => ({
-      date: new Date(snapshot.recordedAt).toLocaleDateString(
-        locale,
-        {
-          day: "2-digit",
-          month: "short",
-        }
-      ),
-      followers: snapshot.followers,
-    }));
+    );
+
+  const chartTimestamps = [
+    ...new Set(
+      chartSnapshots.map((snapshot) =>
+        new Date(snapshot.recordedAt).getTime()
+      )
+    ),
+  ].sort((a, b) => a - b);
+
+  const chartData = chartTimestamps.map((timestamp) => {
+    const matchingSnapshots = chartSnapshots.filter(
+      (snapshot) =>
+        new Date(snapshot.recordedAt).getTime() === timestamp
+    );
+
+    const row = {
+      timestamp,
+      date: new Date(timestamp).toLocaleString(locale, {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    };
+
+    matchingSnapshots.forEach((snapshot) => {
+      row[`account_${snapshot.accountId}`] =
+        snapshot.followers;
+    });
+
+    return row;
+  });
 
   const stats = [
     {
@@ -248,7 +344,6 @@ function Analytics() {
 
   return (
     <main className="analytics-main">
-
       <header className="analytics-header">
         <div>
           <h1>{t("analytics")}</h1>
@@ -257,7 +352,7 @@ function Analytics() {
 
         <button
           className="refresh-button"
-          onClick={loadAnalytics}
+          onClick={() => loadAnalytics()}
           disabled={loading}
           type="button"
         >
@@ -265,7 +360,6 @@ function Analytics() {
           {t("refresh")}
         </button>
       </header>
-
 
       {error && (
         <div className="analytics-error" role="alert">
@@ -370,26 +464,32 @@ function Analytics() {
                     borderRadius: "10px",
                     color: "#f8fafc",
                   }}
-                  formatter={(value) => [
+                  formatter={(value, name) => [
                     formatNumber(value),
-                    t("followers"),
+                    name,
                   ]}
                 />
 
-                <Line
-                  type="monotone"
-                  dataKey="followers"
-                  name={t("followers")}
-                  stroke="#8b5cf6"
-                  strokeWidth={3}
-                  dot={{
-                    fill: "#c4b5fd",
-                    stroke: "#8b5cf6",
-                    strokeWidth: 2,
-                    r: 4,
-                  }}
-                  activeDot={{ r: 7 }}
-                />
+                <Legend />
+
+                {chartAccounts.map((account, index) => (
+                  <Line
+                    key={account.accountId}
+                    type="monotone"
+                    dataKey={`account_${account.accountId}`}
+                    name={`${account.platform} (#${account.accountId})`}
+                    stroke={
+                      chartColors[index % chartColors.length]
+                    }
+                    strokeWidth={3}
+                    connectNulls
+                    dot={{
+                      r: 4,
+                      strokeWidth: 2,
+                    }}
+                    activeDot={{ r: 7 }}
+                  />
+                ))}
               </LineChart>
             </ResponsiveContainer>
           ) : (
@@ -543,7 +643,6 @@ function Analytics() {
           </button>
         </div>
       </section>
-
     </main>
   );
 }

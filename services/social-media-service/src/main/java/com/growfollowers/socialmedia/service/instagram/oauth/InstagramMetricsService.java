@@ -7,12 +7,16 @@ import com.growfollowers.socialmedia.entity.Platform;
 import com.growfollowers.socialmedia.entity.SocialAccount;
 import com.growfollowers.socialmedia.oauth.entity.InstagramBusinessIntegration;
 import com.growfollowers.socialmedia.oauth.repository.InstagramBusinessIntegrationRepository;
+import com.growfollowers.socialmedia.oauth.service.InstagramTokenEncryptionService;
 import com.growfollowers.socialmedia.repository.SocialAccountRepository;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import com.growfollowers.socialmedia.oauth.service.InstagramTokenEncryptionService;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -20,11 +24,15 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Service
 public class InstagramMetricsService {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(InstagramMetricsService.class);
 
     private final SocialAccountRepository socialAccountRepository;
     private final InstagramBusinessIntegrationRepository integrationRepository;
@@ -35,17 +43,34 @@ public class InstagramMetricsService {
     @Value("${meta.graph-api-version}")
     private String graphApiVersion;
 
+    @Autowired
     public InstagramMetricsService(
             SocialAccountRepository socialAccountRepository,
             InstagramBusinessIntegrationRepository integrationRepository,
             InstagramTokenEncryptionService encryptionService,
             ObjectMapper objectMapper) {
 
+        this(
+                socialAccountRepository,
+                integrationRepository,
+                encryptionService,
+                objectMapper,
+                HttpClient.newHttpClient()
+        );
+    }
+
+    InstagramMetricsService(
+            SocialAccountRepository socialAccountRepository,
+            InstagramBusinessIntegrationRepository integrationRepository,
+            InstagramTokenEncryptionService encryptionService,
+            ObjectMapper objectMapper,
+            HttpClient httpClient) {
+
         this.socialAccountRepository = socialAccountRepository;
         this.integrationRepository = integrationRepository;
         this.encryptionService = encryptionService;
         this.objectMapper = objectMapper;
-        this.httpClient = HttpClient.newHttpClient();
+        this.httpClient = httpClient;
     }
 
     public Map<String, Long> getProfileMetrics(
@@ -93,8 +118,10 @@ public class InstagramMetricsService {
         }
 
         if (integration.getTokenExpiresAt() != null
-                && !integration.getTokenExpiresAt().isAfter(
-                java.time.Instant.now())) {
+                && !integration.getTokenExpiresAt().isAfter(Instant.now())) {
+
+            markReconnectRequired(integration, account);
+
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Instagram access token has expired. Reconnect your account."
@@ -135,13 +162,37 @@ public class InstagramMetricsService {
             if (response.statusCode() < 200
                     || response.statusCode() >= 300) {
 
-                String message = body.path("error")
-                        .path("message")
-                        .asText("Meta API request failed.");
+                JsonNode error = body.path("error");
+
+                String errorType = error.path("type").asText("");
+                int errorCode = error.path("code").asInt(-1);
+                int errorSubcode = error.path("error_subcode").asInt(-1);
+
+                boolean invalidToken =
+                        "OAuthException".equalsIgnoreCase(errorType)
+                                && (errorCode == 190
+                                || errorSubcode == 458
+                                || errorSubcode == 463
+                                || errorSubcode == 467);
+
+                if (invalidToken) {
+                    markReconnectRequired(integration, account);
+
+                    throw new ResponseStatusException(
+                            HttpStatus.UNAUTHORIZED,
+                            "Instagram access token is invalid. Reconnect your account."
+                    );
+                }
+
+                logger.warn(
+                        "Instagram metrics request failed: HTTP={}, socialAccountId={}",
+                        response.statusCode(),
+                        socialAccountId
+                );
 
                 throw new ResponseStatusException(
                         HttpStatus.BAD_GATEWAY,
-                        "Instagram metrics request failed: " + message
+                        "Instagram metrics request failed."
                 );
             }
 
@@ -170,6 +221,31 @@ public class InstagramMetricsService {
                     "Unable to retrieve Instagram profile metrics."
             );
         }
+    }
+
+    private void markReconnectRequired(
+            InstagramBusinessIntegration integration,
+            SocialAccount account) {
+
+        integration.setStatus("RECONNECT_REQUIRED");
+        integrationRepository.save(integration);
+
+        socialAccountRepository
+                .findByUserIdAndPlatformAndPlatformAccountId(
+                        integration.getUserId(),
+                        Platform.INSTAGRAM,
+                        account.getPlatformAccountId()
+                )
+                .ifPresent(socialAccount -> {
+                    socialAccount.setStatus("RECONNECT_REQUIRED");
+                    socialAccountRepository.save(socialAccount);
+                });
+
+        logger.warn(
+                "Instagram account requires reconnection. userId={}, socialAccountId={}",
+                integration.getUserId(),
+                account.getId()
+        );
     }
 
     private Long readMetric(JsonNode body, String field) {
