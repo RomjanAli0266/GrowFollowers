@@ -192,14 +192,10 @@ function SocialAccounts() {
       if (!active) return;
 
       if (facebookStatus === "select") {
-        setMessage(
-          "Facebook authorization successful. Select a Page to connect."
-        );
+        setMessage(t("facebookAuthorizationSuccess"));
         setError("");
       } else if (facebookStatus === "error") {
-        setError(
-          "Facebook connection failed or was cancelled. Please try again and check that your Facebook account has access to a Page."
-        );
+        setError(t("facebookAuthorizationError"));
         setMessage("");
       }
 
@@ -212,7 +208,7 @@ function SocialAccounts() {
     return () => {
       active = false;
     };
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, t]);
 
   // Handle form changes.
   const handleChange = (event) => {
@@ -333,9 +329,7 @@ function SocialAccounts() {
       const authorizationUrl = await connectFacebookOAuth();
 
       if (!authorizationUrl) {
-        throw new Error(
-          "Facebook authorization URL was not returned."
-        );
+        throw new Error(t("authorizationUrlMissing"));
       }
 
       window.location.assign(authorizationUrl);
@@ -345,7 +339,7 @@ function SocialAccounts() {
       setError(
         err.response?.data?.message ||
           err.message ||
-          "Unable to start Facebook connection. Please try again."
+          t("facebookConnectionStartError")
       );
     }
   };
@@ -353,7 +347,7 @@ function SocialAccounts() {
   // Select a discovered Facebook Page.
   const handleFacebookPageSelect = async () => {
     if (!selectedFacebookPage) {
-      setError("Please select a Facebook Page first.");
+      setError(t("selectFacebookPagePrompt"));
       return;
     }
 
@@ -362,14 +356,9 @@ function SocialAccounts() {
       setError("");
       setMessage("");
 
-      const result = await selectFacebookPage(
-        selectedFacebookPage
-      );
+      await selectFacebookPage(selectedFacebookPage);
 
-      setMessage(
-        result?.message ||
-          "Facebook Page connected successfully."
-      );
+      setMessage(t("facebookPageConnectedSuccess"));
 
       setPendingFacebookPages([]);
       setSelectedFacebookPage("");
@@ -381,7 +370,7 @@ function SocialAccounts() {
 
       setError(
         err.response?.data?.message ||
-          "Unable to connect the selected Facebook Page."
+          t("facebookPageConnectionError")
       );
     } finally {
       setIsSelectingFacebookPage(false);
@@ -445,7 +434,7 @@ function SocialAccounts() {
             onClick={handleFacebookConnect}
           >
             <LinkIcon size={18} />
-            Connect Facebook
+            {t("connectFacebook")}
           </button>
 
           <button
@@ -462,10 +451,12 @@ function SocialAccounts() {
       {/* Facebook connection success banner */}
       {facebookAccount && (
         <div className="social-success" role="status">
-          Facebook Page connected successfully:{" "}
-          {facebookAccount.displayName ||
-            facebookAccount.username ||
-            "Facebook Page"}
+          {t("facebookPageConnectedBanner", {
+            pageName:
+              facebookAccount.displayName ||
+              facebookAccount.username ||
+              t("facebookPageFallback"),
+          })}
         </div>
       )}
 
@@ -486,10 +477,8 @@ function SocialAccounts() {
         <section className="social-form-card facebook-page-selection">
           <div className="social-section-heading">
             <div>
-              <h2>Select Your Facebook Page</h2>
-              <p>
-                Choose the Page you want to connect to GrowFollowers.
-              </p>
+              <h2>{t("facebookPageSelectionTitle")}</h2>
+              <p>{t("facebookPageSelectionDescription")}</p>
             </div>
 
             <button
@@ -499,16 +488,16 @@ function SocialAccounts() {
               disabled={isFacebookLoading}
             >
               <RefreshCw size={17} />
-              Refresh
+              {t("refresh")}
             </button>
           </div>
 
           {isFacebookLoading ? (
-            <p>Loading your Facebook Pages...</p>
+            <p>{t("loadingFacebookPages")}</p>
           ) : (
             <>
               <label htmlFor="facebookPage">
-                Available Facebook Pages
+                {t("availableFacebookPages")}
               </label>
 
               <select
@@ -539,8 +528,8 @@ function SocialAccounts() {
                   }
                 >
                   {isSelectingFacebookPage
-                    ? "Connecting..."
-                    : "Connect Selected Page"}
+                    ? t("connecting")
+                    : t("connectSelectedPage")}
                 </button>
               </div>
             </>
@@ -683,7 +672,9 @@ function SocialAccounts() {
                       ? t("connected")
                       : account.status === "DISCONNECTED"
                         ? t("disconnected")
-                        : account.status}
+                        : account.status === "RECONNECT_REQUIRED"
+                          ? t("reconnectRequired")
+                          : account.status}
                   </span>
                 </div>
 

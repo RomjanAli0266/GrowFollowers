@@ -198,7 +198,7 @@ function DashboardLayout() {
 
               <NavLink to="/admin/activity-logs">
                 <ClipboardList size={19} />
-                <span>Activity Log</span>
+                <span>{t("activityLog")}</span>
               </NavLink>
             </>
           )}
@@ -220,12 +220,12 @@ function DashboardLayout() {
 
           <NavLink to="/goals">
             <Target size={19} />
-            <span>Growth Goals</span>
+            <span>{t("growthGoals")}</span>
           </NavLink>
 
           <NavLink to="/notifications">
             <Bell size={19} />
-            <span>Notification History</span>
+            <span>{t("notificationHistory")}</span>
           </NavLink>
 
           <NavLink to="/settings">

@@ -1,3 +1,4 @@
+
 import { useEffect, useState, useCallback } from "react";
 import {
   Search,
@@ -55,7 +56,7 @@ function AdminUsers() {
 
       if (isActive()) {
         setError(
-          err.response?.data?.message || "Unable to load users."
+          err.response?.data?.message || t("adminLoadUsersFailed")
         );
       }
     } finally {
@@ -64,7 +65,7 @@ function AdminUsers() {
         setRefreshing(false);
       }
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     let active = true;
@@ -98,7 +99,19 @@ function AdminUsers() {
     if (previousRole === newRole) return;
 
     const confirmed = window.confirm(
-      `Are you sure you want to change ${selectedUser.fullName}'s role from ${previousRole} to ${newRole}?`
+      t("adminConfirmRoleChange", {
+        name: selectedUser.fullName,
+        from: t(
+          previousRole === "ADMIN"
+            ? "adminRoleAdmin"
+            : "adminRoleUser"
+        ),
+        to: t(
+          newRole === "ADMIN"
+            ? "adminRoleAdmin"
+            : "adminRoleUser"
+        ),
+      })
     );
 
     if (!confirmed) return;
@@ -147,14 +160,17 @@ function AdminUsers() {
       selectedUser.email?.toLowerCase() ===
         currentUser?.email?.toLowerCase()
     ) {
-      setError("You cannot deactivate your own account.");
+      setError(t("adminCannotDeactivateSelf"));
       return;
     }
 
-    const action = newActiveStatus ? "activate" : "deactivate";
-
     const confirmed = window.confirm(
-      `Are you sure you want to ${action} ${selectedUser.fullName}'s account?`
+      t(
+        newActiveStatus
+          ? "adminConfirmActivate"
+          : "adminConfirmDeactivate",
+        { name: selectedUser.fullName }
+      )
     );
 
     if (!confirmed) return;
@@ -181,16 +197,22 @@ function AdminUsers() {
       );
 
       alert(
-        newActiveStatus
-          ? "User account activated successfully."
-          : "User account deactivated successfully."
+        t(
+          newActiveStatus
+            ? "adminUserActivated"
+            : "adminUserDeactivated"
+        )
       );
     } catch (err) {
       console.error("Account status update error:", err);
 
       setError(
         err.response?.data?.message ||
-          `Unable to ${action} user account.`
+          t(
+            newActiveStatus
+              ? "adminActivateFailed"
+              : "adminDeactivateFailed"
+          )
       );
     } finally {
       setUpdatingUserId(null);
@@ -263,19 +285,19 @@ function AdminUsers() {
 
   const summaryCards = [
     {
-      label: "Total Users",
+      label: "adminTotalUsers",
       value: users.length,
       icon: Users,
       type: "total",
     },
     {
-      label: "Normal Users",
+      label: "adminNormalUsers",
       value: totalNormalUsers,
       icon: UserCheck,
       type: "normal",
     },
     {
-      label: "Administrators",
+      label: "adminAdministrators",
       value: totalAdmins,
       icon: ShieldCheck,
       type: "admin",
@@ -304,7 +326,7 @@ function AdminUsers() {
             size={17}
             className={refreshing ? "admin-spinning" : ""}
           />
-          {refreshing ? "Refreshing..." : t("refresh")}
+          {refreshing ? t("adminRefreshing") : t("refresh")}
         </button>
       </header>
 
@@ -322,7 +344,7 @@ function AdminUsers() {
               </div>
 
               <div>
-                <span>{card.label}</span>
+                <span>{t(card.label)}</span>
                 <strong>
                   {loading ? "..." : card.value.toLocaleString("en-IN")}
                 </strong>
@@ -341,7 +363,7 @@ function AdminUsers() {
             placeholder={t("searchUsersPlaceholder")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            aria-label="Search users"
+            aria-label={t("adminSearchUsers")}
           />
         </div>
 
@@ -351,11 +373,11 @@ function AdminUsers() {
           <select
             value={roleFilter}
             onChange={(event) => setRoleFilter(event.target.value)}
-            aria-label="Filter users by role"
+            aria-label={t("adminFilterByRole")}
           >
-            <option value="ALL">All Roles</option>
-            <option value="USER">Normal Users</option>
-            <option value="ADMIN">Administrators</option>
+            <option value="ALL">{t("adminAllRoles")}</option>
+            <option value="USER">{t("adminNormalUsers")}</option>
+            <option value="ADMIN">{t("adminAdministrators")}</option>
           </select>
         </div>
 
@@ -365,49 +387,49 @@ function AdminUsers() {
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
-            aria-label="Filter users by account status"
+            aria-label={t("adminFilterByStatus")}
           >
-            <option value="ALL">All Statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
+            <option value="ALL">{t("adminAllStatuses")}</option>
+            <option value="ACTIVE">{t("adminActive")}</option>
+            <option value="INACTIVE">{t("adminInactive")}</option>
           </select>
         </div>
 
-                <div className="admin-users-filter admin-date-filter">
-                  <label>
-                    From
-                    <input
-                      type="date"
-                      value={dateFrom}
-                      max={dateTo || undefined}
-                      onChange={(event) => setDateFrom(event.target.value)}
-                      aria-label="Registration date from"
-                    />
-                  </label>
+        <div className="admin-users-filter admin-date-filter">
+          <label>
+            {t("adminFrom")}
+            <input
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(event) => setDateFrom(event.target.value)}
+              aria-label={t("adminRegistrationDateFrom")}
+            />
+          </label>
 
-                  <label>
-                    To
-                    <input
-                      type="date"
-                      value={dateTo}
-                      min={dateFrom || undefined}
-                      onChange={(event) => setDateTo(event.target.value)}
-                      aria-label="Registration date to"
-                    />
-                  </label>
+          <label>
+            {t("adminTo")}
+            <input
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(event) => setDateTo(event.target.value)}
+              aria-label={t("adminRegistrationDateTo")}
+            />
+          </label>
 
-                  {(dateFrom || dateTo) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateFrom("");
-                        setDateTo("");
-                      }}
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
+          {(dateFrom || dateTo) && (
+            <button
+              type="button"
+              onClick={() => {
+                setDateFrom("");
+                setDateTo("");
+              }}
+            >
+              {t("adminClear")}
+            </button>
+          )}
+        </div>
       </section>
 
       {error && (
@@ -430,7 +452,7 @@ function AdminUsers() {
                   <th>{t("fullName")}</th>
                   <th>{t("email")}</th>
                   <th>{t("role")}</th>
-                  <th>Account Status</th>
+                  <th>{t("adminAccountStatus")}</th>
                   <th>{t("createdAt")}</th>
                   <th>{t("action")}</th>
                 </tr>
@@ -439,9 +461,11 @@ function AdminUsers() {
               <tbody>
                 {paginatedUsers.map((user) => {
                   const isActive = user.active !== false;
+
                   const isCurrentUser =
                     user.email?.toLowerCase() ===
-                      currentUser?.email?.toLowerCase()
+                    currentUser?.email?.toLowerCase();
+
                   const isUpdating = updatingUserId === user.id;
 
                   return (
@@ -467,7 +491,9 @@ function AdminUsers() {
                               : "normal-role")
                           }
                         >
-                          {user.role}
+                          {user.role === "ADMIN"
+                            ? t("adminRoleAdmin")
+                            : t("adminRoleUser")}
                         </span>
                       </td>
 
@@ -484,7 +510,10 @@ function AdminUsers() {
                           ) : (
                             <UserX size={15} />
                           )}
-                          {isActive ? "Active" : "Inactive"}
+
+                          {isActive
+                            ? t("adminActive")
+                            : t("adminInactive")}
                         </span>
                       </td>
 
@@ -495,15 +524,15 @@ function AdminUsers() {
                       </td>
 
                       <td className="admin-user-actions">
-
                         <button
-                            type="button"
-                            className="admin-view-details-btn"
-                            onClick={() => setViewingUser(user)}
-                            disabled={updatingUserId !== null}
-                          >
-                            View Details
+                          type="button"
+                          className="admin-view-details-btn"
+                          onClick={() => setViewingUser(user)}
+                          disabled={updatingUserId !== null}
+                        >
+                          {t("adminViewDetails")}
                         </button>
+
                         <select
                           className="admin-role-select"
                           value={user.role}
@@ -518,8 +547,12 @@ function AdminUsers() {
                             name: user.fullName,
                           })}
                         >
-                          <option value="USER">USER</option>
-                          <option value="ADMIN">ADMIN</option>
+                          <option value="USER">
+                            {t("adminRoleUser")}
+                          </option>
+                          <option value="ADMIN">
+                            {t("adminRoleAdmin")}
+                          </option>
                         </select>
 
                         <button
@@ -531,20 +564,20 @@ function AdminUsers() {
                           }`}
                           onClick={() => handleStatusChange(user.id)}
                           disabled={
-                            isCurrentUser && isActive ||
+                            (isCurrentUser && isActive) ||
                             updatingUserId !== null
                           }
                         >
                           {isUpdating
-                            ? "Updating..."
+                            ? t("adminUpdating")
                             : isActive
-                              ? "Deactivate"
-                              : "Activate"}
+                              ? t("adminDeactivate")
+                              : t("adminActivate")}
                         </button>
 
                         {isUpdating && (
                           <span className="admin-role-updating">
-                            Updating...
+                            {t("adminUpdating")}
                           </span>
                         )}
                       </td>
@@ -568,20 +601,20 @@ function AdminUsers() {
 
       <footer className="admin-users-footer">
         <div className="admin-pagination-info">
-          Showing{" "}
-          <strong>
-            {filteredUsers.length === 0 ? 0 : startIndex + 1}
-            {" - "}
-            {Math.min(startIndex + usersPerPage, filteredUsers.length)}
-          </strong>
-          {" "}of{" "}
-          <strong>{filteredUsers.length}</strong> filtered users
-          {" "}({users.length} total)
+          {t("adminShowingUsers", {
+            start: filteredUsers.length === 0 ? 0 : startIndex + 1,
+            end: Math.min(
+              startIndex + usersPerPage,
+              filteredUsers.length
+            ),
+            filtered: filteredUsers.length,
+            total: users.length,
+          })}
         </div>
 
         <div className="admin-pagination-controls">
           <label htmlFor="admin-users-per-page">
-            Rows per page:
+            {t("adminRowsPerPage")}
           </label>
 
           <select
@@ -601,12 +634,12 @@ function AdminUsers() {
             disabled={safeCurrentPage === 1}
             onClick={() => setCurrentPage((page) => page - 1)}
           >
-            Previous
+            {t("previous")}
           </button>
 
           <span>
-            Page <strong>{safeCurrentPage}</strong> of{" "}
-            <strong>{totalPages}</strong>
+            {t("adminPage")} <strong>{safeCurrentPage}</strong>{" "}
+            {t("adminOf")} <strong>{totalPages}</strong>
           </span>
 
           <button
@@ -614,7 +647,7 @@ function AdminUsers() {
             disabled={safeCurrentPage === totalPages}
             onClick={() => setCurrentPage((page) => page + 1)}
           >
-            Next
+            {t("next")}
           </button>
         </div>
       </footer>
@@ -632,12 +665,14 @@ function AdminUsers() {
             onClick={(event) => event.stopPropagation()}
           >
             <header className="admin-details-header">
-              <h2 id="admin-details-title">User Details</h2>
+              <h2 id="admin-details-title">
+                {t("adminUserDetails")}
+              </h2>
 
               <button
                 type="button"
                 onClick={() => setViewingUser(null)}
-                aria-label="Close user details"
+                aria-label={t("adminCloseUserDetails")}
               >
                 ×
               </button>
@@ -645,34 +680,42 @@ function AdminUsers() {
 
             <div className="admin-details-content">
               <div>
-                <span>User ID</span>
+                <span>{t("adminUserId")}</span>
                 <strong>#{viewingUser.id}</strong>
               </div>
 
               <div>
-                <span>Full Name</span>
+                <span>{t("fullName")}</span>
                 <strong>{viewingUser.fullName || "N/A"}</strong>
               </div>
 
               <div>
-                <span>Email Address</span>
+                <span>{t("adminEmailAddress")}</span>
                 <strong>{viewingUser.email || "N/A"}</strong>
               </div>
 
               <div>
-                <span>Role</span>
-                <strong>{viewingUser.role || "N/A"}</strong>
-              </div>
-
-              <div>
-                <span>Account Status</span>
+                <span>{t("role")}</span>
                 <strong>
-                  {viewingUser.active !== false ? "Active" : "Inactive"}
+                  {viewingUser.role === "ADMIN"
+                    ? t("adminRoleAdmin")
+                    : viewingUser.role === "USER"
+                      ? t("adminRoleUser")
+                      : "N/A"}
                 </strong>
               </div>
 
               <div>
-                <span>Registration Date</span>
+                <span>{t("adminAccountStatus")}</span>
+                <strong>
+                  {viewingUser.active !== false
+                    ? t("adminActive")
+                    : t("adminInactive")}
+                </strong>
+              </div>
+
+              <div>
+                <span>{t("adminRegistrationDate")}</span>
                 <strong>
                   {viewingUser.createdAt
                     ? new Date(viewingUser.createdAt).toLocaleString()
@@ -686,7 +729,7 @@ function AdminUsers() {
               className="admin-details-close-btn"
               onClick={() => setViewingUser(null)}
             >
-              Close
+              {t("adminClose")}
             </button>
           </section>
         </div>

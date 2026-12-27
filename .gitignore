@@ -25,3 +25,13 @@ Desktop.ini
 .DS_Store
 # Database backups - never commit
 backups/
+
+# Generated analytics exports and test snapshots
+all-analytics.csv
+all-analytics.pdf
+all-analytics.xlsx
+direct-analytics-test.csv
+eureka-registry-before-cleanup.json
+instagram-account-5.csv
+instagram-account-5.pdf
+instagram-account-5.xlsx

@@ -8,6 +8,7 @@ import {
   Search,
   Clock,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import {
   getNotifications,
@@ -20,6 +21,8 @@ import { logoutUser } from "../services/authService";
 import "./Notifications.css";
 
 function Notifications() {
+  const { t } = useTranslation();
+
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -43,12 +46,12 @@ function Notifications() {
 
       setError(
         err.response?.data?.message ||
-          "Unable to load notification history."
+          t("notificationLoadError")
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadNotifications();
@@ -99,14 +102,14 @@ function Notifications() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to mark notification as read."
+          t("markNotificationReadError")
       );
     }
   };
 
   const handleDelete = async (id) => {
     const confirmed = window.confirm(
-      "Are you sure you want to permanently delete this notification?"
+      t("confirmDeleteNotification")
     );
 
     if (!confirmed) return;
@@ -120,7 +123,7 @@ function Notifications() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to delete notification."
+          t("deleteNotificationError")
       );
     }
   };
@@ -129,10 +132,8 @@ function Notifications() {
     <main className="notifications-page">
       <header className="notifications-page-header">
         <div>
-          <h1>Notification History</h1>
-          <p>
-            View and manage all your GrowFollowers notifications.
-          </p>
+          <h1>{t("notificationHistory")}</h1>
+          <p>{t("notificationHistoryDescription")}</p>
         </div>
 
         <button
@@ -142,7 +143,7 @@ function Notifications() {
           disabled={loading}
         >
           <RefreshCw size={17} />
-          Refresh
+          {t("refresh")}
         </button>
       </header>
 
@@ -150,7 +151,7 @@ function Notifications() {
         <div className="notification-stat-card">
           <Bell size={22} />
           <div>
-            <span>Total notifications</span>
+            <span>{t("totalNotifications")}</span>
             <strong>{notifications.length}</strong>
           </div>
         </div>
@@ -158,7 +159,7 @@ function Notifications() {
         <div className="notification-stat-card">
           <Clock size={22} />
           <div>
-            <span>Unread notifications</span>
+            <span>{t("unreadNotifications")}</span>
             <strong>{unreadCount}</strong>
           </div>
         </div>
@@ -166,7 +167,7 @@ function Notifications() {
         <div className="notification-stat-card">
           <Check size={22} />
           <div>
-            <span>Read notifications</span>
+            <span>{t("readNotifications")}</span>
             <strong>{notifications.length - unreadCount}</strong>
           </div>
         </div>
@@ -184,7 +185,7 @@ function Notifications() {
             <Search size={18} />
             <input
               type="search"
-              placeholder="Search notifications..."
+              placeholder={t("searchNotifications")}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -193,34 +194,32 @@ function Notifications() {
           <select
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
-            aria-label="Filter notifications"
+            aria-label={t("filterNotifications")}
           >
-            <option value="ALL">All notifications</option>
-            <option value="UNREAD">Unread</option>
-            <option value="READ">Read</option>
+            <option value="ALL">{t("allNotifications")}</option>
+            <option value="UNREAD">{t("unread")}</option>
+            <option value="READ">{t("read")}</option>
           </select>
 
           <select
             value={sortOrder}
             onChange={(event) => setSortOrder(event.target.value)}
-            aria-label="Sort notifications"
+            aria-label={t("sortNotifications")}
           >
-            <option value="NEWEST">Newest first</option>
-            <option value="OLDEST">Oldest first</option>
+            <option value="NEWEST">{t("newestFirst")}</option>
+            <option value="OLDEST">{t("oldestFirst")}</option>
           </select>
         </div>
 
         {loading ? (
           <div className="notifications-empty">
-            Loading notification history...
+            {t("loadingNotificationHistory")}
           </div>
         ) : filteredNotifications.length === 0 ? (
           <div className="notifications-empty">
             <Bell size={36} />
-            <h3>No notifications found</h3>
-            <p>
-              Try changing your search or filter.
-            </p>
+            <h3>{t("noNotificationsFound")}</h3>
+            <p>{t("changeSearchOrFilter")}</p>
           </div>
         ) : (
           <div className="notifications-history-list">
@@ -246,7 +245,9 @@ function Notifications() {
                           : "history-status unread"
                       }
                     >
-                      {notification.read ? "Read" : "Unread"}
+                      {notification.read
+                        ? t("read")
+                        : t("unread")}
                     </span>
                   </div>
 
@@ -267,8 +268,8 @@ function Notifications() {
                       onClick={() =>
                         handleMarkAsRead(notification.id)
                       }
-                      title="Mark as read"
-                      aria-label="Mark as read"
+                      title={t("markAsRead")}
+                      aria-label={t("markAsRead")}
                     >
                       <Check size={18} />
                     </button>
@@ -278,8 +279,8 @@ function Notifications() {
                     type="button"
                     className="history-delete-button"
                     onClick={() => handleDelete(notification.id)}
-                    title="Delete notification"
-                    aria-label="Delete notification"
+                    title={t("deleteNotification")}
+                    aria-label={t("deleteNotification")}
                   >
                     <Trash2 size={18} />
                   </button>
@@ -291,8 +292,10 @@ function Notifications() {
 
         {!loading && filteredNotifications.length > 0 && (
           <div className="notifications-results-count">
-            Showing {filteredNotifications.length} of{" "}
-            {notifications.length} notifications
+            {t("showingNotifications", {
+              shown: filteredNotifications.length,
+              total: notifications.length,
+            })}
           </div>
         )}
       </section>

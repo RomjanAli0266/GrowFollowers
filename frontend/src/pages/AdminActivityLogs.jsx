@@ -13,6 +13,7 @@ import {
   Filter,
   X,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { getAdminActivityLogs } from "../services/adminService";
 import "./AdminActivityLogs.css";
@@ -29,6 +30,8 @@ const EMPTY_FILTERS = {
 };
 
 function AdminActivityLogs() {
+  const { t, i18n } = useTranslation();
+
   const [logs, setLogs] = useState([]);
   const [currentPage, setCurrentPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -42,36 +45,39 @@ function AdminActivityLogs() {
   const [error, setError] = useState("");
   const [filterError, setFilterError] = useState("");
 
-  const fetchLogs = useCallback(async (page, filters, refresh = false) => {
-    try {
-      setError("");
+  const fetchLogs = useCallback(
+    async (page, filters, refresh = false) => {
+      try {
+        setError("");
 
-      if (refresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
+        if (refresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+
+        const data = await getAdminActivityLogs(
+          page,
+          PAGE_SIZE,
+          filters
+        );
+
+        setLogs(data.content || []);
+        setCurrentPage(data.number ?? page);
+        setTotalPages(data.totalPages || 0);
+        setTotalElements(data.totalElements || 0);
+      } catch (err) {
+        setError(
+          err.response?.data?.message ||
+            t("activityLoadError")
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-
-      const data = await getAdminActivityLogs(
-        page,
-        PAGE_SIZE,
-        filters
-      );
-
-      setLogs(data.content || []);
-      setCurrentPage(data.number ?? page);
-      setTotalPages(data.totalPages || 0);
-      setTotalElements(data.totalElements || 0);
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        "Unable to load admin activity logs. Please try again."
-      );
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+    },
+    [t]
+  );
 
   useEffect(() => {
     fetchLogs(0, EMPTY_FILTERS);
@@ -96,7 +102,7 @@ function AdminActivityLogs() {
       draftFilters.toDate &&
       draftFilters.fromDate > draftFilters.toDate
     ) {
-      setFilterError("Start date cannot be later than end date.");
+      setFilterError(t("activityDateValidation"));
       return;
     }
 
@@ -105,7 +111,7 @@ function AdminActivityLogs() {
       (!/^\d+$/.test(draftFilters.targetUserId) ||
         Number(draftFilters.targetUserId) <= 0)
     ) {
-      setFilterError("Target User ID must be a positive number.");
+      setFilterError(t("activityUserIdValidation"));
       return;
     }
 
@@ -146,13 +152,13 @@ function AdminActivityLogs() {
 
     if (Number.isNaN(date.getTime())) return "—";
 
-    return date.toLocaleString();
+    return date.toLocaleString(i18n.language || "en");
   };
 
   const getActionDetails = (actionType) => {
     if (actionType === "ROLE_CHANGED") {
       return {
-        label: "Role Changed",
+        label: t("activityRoleChanged"),
         className: "activity-role",
         icon: UserCog,
       };
@@ -160,14 +166,14 @@ function AdminActivityLogs() {
 
     if (actionType === "ACCOUNT_STATUS_CHANGED") {
       return {
-        label: "Account Status Changed",
+        label: t("activityAccountStatusChanged"),
         className: "activity-status",
         icon: UserCheck,
       };
     }
 
     return {
-      label: actionType || "Unknown Action",
+      label: actionType || t("activityUnknownAction"),
       className: "activity-default",
       icon: Activity,
     };
@@ -191,12 +197,10 @@ function AdminActivityLogs() {
         <div>
           <div className="admin-activity-title">
             <Activity size={27} />
-            <h1>Admin Activity Log</h1>
+            <h1>{t("activityPageTitle")}</h1>
           </div>
 
-          <p>
-            Track administrative actions and account management history.
-          </p>
+          <p>{t("activityPageDescription")}</p>
         </div>
 
         <button
@@ -209,7 +213,7 @@ function AdminActivityLogs() {
             size={17}
             className={refreshing ? "activity-spinning" : ""}
           />
-          {refreshing ? "Refreshing..." : "Refresh"}
+          {refreshing ? t("activityRefreshing") : t("refresh")}
         </button>
       </div>
 
@@ -219,7 +223,7 @@ function AdminActivityLogs() {
             <ShieldCheck size={21} />
           </div>
           <div>
-            <span>Total Activities</span>
+            <span>{t("activityTotalActivities")}</span>
             <strong>{totalElements}</strong>
           </div>
         </div>
@@ -229,7 +233,7 @@ function AdminActivityLogs() {
             <Clock size={21} />
           </div>
           <div>
-            <span>Current Page</span>
+            <span>{t("activityCurrentPage")}</span>
             <strong>
               {totalPages === 0 ? 0 : currentPage + 1} / {totalPages}
             </strong>
@@ -237,76 +241,91 @@ function AdminActivityLogs() {
         </div>
       </div>
 
-      <form className="activity-filter-panel" onSubmit={handleApplyFilters}>
+      <form
+        className="activity-filter-panel"
+        onSubmit={handleApplyFilters}
+      >
         <div className="activity-filter-heading">
           <div>
             <Filter size={19} />
-            <h2>Advanced Filters</h2>
+            <h2>{t("activityAdvancedFilters")}</h2>
           </div>
 
           {hasAppliedFilters && (
             <span className="activity-filter-active">
-              Filters applied
+              {t("activityFiltersApplied")}
             </span>
           )}
         </div>
 
         <div className="activity-filter-grid">
           <div className="activity-filter-field">
-            <label htmlFor="actorEmail">Administrator Email</label>
+            <label htmlFor="actorEmail">
+              {t("activityAdministratorEmail")}
+            </label>
             <input
               id="actorEmail"
               name="actorEmail"
               type="text"
-              placeholder="Search administrator email"
+              placeholder={t("activitySearchAdministrator")}
               value={draftFilters.actorEmail}
               onChange={handleFilterChange}
             />
           </div>
 
           <div className="activity-filter-field">
-            <label htmlFor="targetUserEmail">Target User Email</label>
+            <label htmlFor="targetUserEmail">
+              {t("activityTargetUserEmail")}
+            </label>
             <input
               id="targetUserEmail"
               name="targetUserEmail"
               type="text"
-              placeholder="Search target user email"
+              placeholder={t("activitySearchTargetEmail")}
               value={draftFilters.targetUserEmail}
               onChange={handleFilterChange}
             />
           </div>
 
           <div className="activity-filter-field">
-            <label htmlFor="targetUserId">Target User ID</label>
+            <label htmlFor="targetUserId">
+              {t("activityTargetUserId")}
+            </label>
             <input
               id="targetUserId"
               name="targetUserId"
               type="number"
               min="1"
-              placeholder="Enter user ID"
+              placeholder={t("activityEnterUserId")}
               value={draftFilters.targetUserId}
               onChange={handleFilterChange}
             />
           </div>
 
           <div className="activity-filter-field">
-            <label htmlFor="actionType">Action Type</label>
+            <label htmlFor="actionType">
+              {t("activityActionType")}
+            </label>
             <select
               id="actionType"
               name="actionType"
               value={draftFilters.actionType}
               onChange={handleFilterChange}
             >
-              <option value="">All Actions</option>
-              <option value="ROLE_CHANGED">Role Changed</option>
+              <option value="">{t("activityAllActions")}</option>
+              <option value="ROLE_CHANGED">
+                {t("activityRoleChanged")}
+              </option>
               <option value="ACCOUNT_STATUS_CHANGED">
-                Account Status Changed
+                {t("activityAccountStatusChanged")}
               </option>
             </select>
           </div>
 
           <div className="activity-filter-field">
-            <label htmlFor="fromDate">From Date</label>
+            <label htmlFor="fromDate">
+              {t("activityFromDate")}
+            </label>
             <input
               id="fromDate"
               name="fromDate"
@@ -318,7 +337,9 @@ function AdminActivityLogs() {
           </div>
 
           <div className="activity-filter-field">
-            <label htmlFor="toDate">To Date</label>
+            <label htmlFor="toDate">
+              {t("activityToDate")}
+            </label>
             <input
               id="toDate"
               name="toDate"
@@ -331,9 +352,7 @@ function AdminActivityLogs() {
         </div>
 
         {filterError && (
-          <div className="activity-error">
-            {filterError}
-          </div>
+          <div className="activity-error">{filterError}</div>
         )}
 
         <div className="activity-filter-actions">
@@ -343,7 +362,7 @@ function AdminActivityLogs() {
             disabled={loading}
           >
             <Search size={16} />
-            Apply Filters
+            {t("activityApplyFilters")}
           </button>
 
           <button
@@ -353,7 +372,7 @@ function AdminActivityLogs() {
             disabled={loading && !hasAppliedFilters}
           >
             <X size={16} />
-            Clear Filters
+            {t("activityClearFilters")}
           </button>
         </div>
       </form>
@@ -365,7 +384,7 @@ function AdminActivityLogs() {
             type="button"
             onClick={() => fetchLogs(currentPage, appliedFilters)}
           >
-            Retry
+            {t("activityRetry")}
           </button>
         </div>
       )}
@@ -374,12 +393,12 @@ function AdminActivityLogs() {
         <table className="activity-table">
           <thead>
             <tr>
-              <th>Action</th>
-              <th>Performed By</th>
-              <th>Target User</th>
-              <th>Old Value</th>
-              <th>New Value</th>
-              <th>Date &amp; Time</th>
+              <th>{t("activityAction")}</th>
+              <th>{t("activityPerformedBy")}</th>
+              <th>{t("activityTargetUser")}</th>
+              <th>{t("activityOldValue")}</th>
+              <th>{t("activityNewValue")}</th>
+              <th>{t("activityDateTime")}</th>
             </tr>
           </thead>
 
@@ -387,15 +406,15 @@ function AdminActivityLogs() {
             {loading ? (
               <tr>
                 <td colSpan="6" className="activity-empty">
-                  Loading activity logs...
+                  {t("activityLoading")}
                 </td>
               </tr>
             ) : logs.length === 0 ? (
               <tr>
                 <td colSpan="6" className="activity-empty">
                   {hasAppliedFilters
-                    ? "No activities match the applied filters."
-                    : "No admin activities recorded yet."}
+                    ? t("activityNoFilteredResults")
+                    : t("activityNoRecords")}
                 </td>
               </tr>
             ) : (
@@ -423,7 +442,9 @@ function AdminActivityLogs() {
                     <td>
                       <div className="activity-target">
                         <strong>{log.targetUserEmail}</strong>
-                        <span>User ID: {log.targetUserId}</span>
+                        <span>
+                          {t("activityUserId")}: {log.targetUserId}
+                        </span>
                       </div>
                     </td>
 
@@ -454,7 +475,11 @@ function AdminActivityLogs() {
 
       <div className="activity-pagination">
         <span>
-          Showing {startRecord} - {endRecord} of {totalElements} activities
+          {t("activityShowingRecords", {
+            start: startRecord,
+            end: endRecord,
+            total: totalElements,
+          })}
         </span>
 
         <div className="activity-pagination-controls">
@@ -464,11 +489,14 @@ function AdminActivityLogs() {
             disabled={loading || currentPage === 0 || totalPages === 0}
           >
             <ChevronLeft size={17} />
-            Previous
+            {t("previous")}
           </button>
 
           <span>
-            Page {totalPages === 0 ? 0 : currentPage + 1} of {totalPages}
+            {t("activityPageOf", {
+              current: totalPages === 0 ? 0 : currentPage + 1,
+              total: totalPages,
+            })}
           </span>
 
           <button
@@ -480,7 +508,7 @@ function AdminActivityLogs() {
               currentPage >= totalPages - 1
             }
           >
-            Next
+            {t("next")}
             <ChevronRight size={17} />
           </button>
         </div>

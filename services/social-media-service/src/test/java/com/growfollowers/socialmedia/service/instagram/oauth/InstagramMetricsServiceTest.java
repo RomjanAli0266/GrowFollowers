@@ -55,17 +55,7 @@ class InstagramMetricsServiceTest {
     void shouldMarkIntegrationAndAccountReconnectRequiredWhenTokenExpired() {
 
         SocialAccount account = createAccount();
-
-        when(socialAccountRepository.findByIdAndUserId(
-                ACCOUNT_ID,
-                USER_ID
-        )).thenReturn(Optional.of(account));
-
-        when(socialAccountRepository.findByUserIdAndPlatformAndPlatformAccountId(
-                USER_ID,
-                Platform.INSTAGRAM,
-                INSTAGRAM_ACCOUNT_ID
-        )).thenReturn(Optional.of(account));
+        stubAccountLookup(account);
 
         InstagramBusinessIntegration integration = createIntegration();
         integration.setTokenExpiresAt(Instant.now().minusSeconds(60));
@@ -90,21 +80,123 @@ class InstagramMetricsServiceTest {
     }
 
     @Test
+    void shouldRequireReconnectWhenEncryptedTokenIsMissing() {
+
+        SocialAccount account = createAccount();
+        stubAccountLookup(account);
+
+        InstagramBusinessIntegration integration = createIntegration();
+        integration.setEncryptedAccessToken(null);
+
+        when(integrationRepository.findByUserIdAndBusinessId(
+                USER_ID,
+                BUSINESS_ID
+        )).thenReturn(Optional.of(integration));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.getProfileMetrics(USER_ID, ACCOUNT_ID)
+        );
+
+        assertEquals(401, exception.getStatusCode().value());
+        assertEquals("RECONNECT_REQUIRED", integration.getStatus());
+        assertEquals("RECONNECT_REQUIRED", account.getStatus());
+
+        verify(integrationRepository).save(integration);
+        verify(socialAccountRepository).save(account);
+        verifyNoInteractions(encryptionService);
+        verifyNoInteractions(httpClient);
+    }
+
+    @Test
+    void shouldRequireReconnectWhenTokenDecryptionFails() {
+
+        SocialAccount account = createAccount();
+        stubAccountLookup(account);
+
+        InstagramBusinessIntegration integration = createIntegration();
+
+        when(integrationRepository.findByUserIdAndBusinessId(
+                USER_ID,
+                BUSINESS_ID
+        )).thenReturn(Optional.of(integration));
+
+        when(encryptionService.decrypt("encrypted-token"))
+                .thenThrow(new IllegalStateException("Decryption failed"));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.getProfileMetrics(USER_ID, ACCOUNT_ID)
+        );
+
+        assertEquals(401, exception.getStatusCode().value());
+        assertEquals("RECONNECT_REQUIRED", integration.getStatus());
+        assertEquals("RECONNECT_REQUIRED", account.getStatus());
+
+        verify(encryptionService).decrypt("encrypted-token");
+        verify(integrationRepository).save(integration);
+        verify(socialAccountRepository).save(account);
+        verifyNoInteractions(httpClient);
+    }
+
+    @Test
+    void shouldReturnBadGatewayWhenMetaReturnsDifferentInstagramAccountId()
+            throws Exception {
+
+        SocialAccount account = createAccount();
+        stubAccountLookup(account);
+
+        InstagramBusinessIntegration integration = createIntegration();
+
+        when(integrationRepository.findByUserIdAndBusinessId(
+                USER_ID,
+                BUSINESS_ID
+        )).thenReturn(Optional.of(integration));
+
+        when(encryptionService.decrypt("encrypted-token"))
+                .thenReturn("mock-access-token");
+
+        @SuppressWarnings("unchecked")
+        HttpResponse<String> response = mock(HttpResponse.class);
+
+        when(response.statusCode()).thenReturn(200);
+
+        when(response.body()).thenReturn("""
+                {
+                    "id": "different-instagram-account",
+                    "username": "test_account",
+                    "followers_count": 100,
+                    "follows_count": 50,
+                    "media_count": 10
+                }
+                """);
+
+        when(httpClient.send(
+                any(java.net.http.HttpRequest.class),
+                any(HttpResponse.BodyHandler.class)
+        )).thenReturn(response);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.getProfileMetrics(USER_ID, ACCOUNT_ID)
+        );
+
+        assertEquals(502, exception.getStatusCode().value());
+
+        assertEquals("CONNECTED", integration.getStatus());
+        assertEquals("CONNECTED", account.getStatus());
+
+        verify(encryptionService).decrypt("encrypted-token");
+        verify(integrationRepository, never()).save(any());
+        verify(socialAccountRepository, never()).save(any());
+    }
+
+    @Test
     void shouldRequireReconnectWhenMetaReportsInvalidToken()
             throws Exception {
 
         SocialAccount account = createAccount();
-
-        when(socialAccountRepository.findByIdAndUserId(
-                ACCOUNT_ID,
-                USER_ID
-        )).thenReturn(Optional.of(account));
-
-        when(socialAccountRepository.findByUserIdAndPlatformAndPlatformAccountId(
-                USER_ID,
-                Platform.INSTAGRAM,
-                INSTAGRAM_ACCOUNT_ID
-        )).thenReturn(Optional.of(account));
+        stubAccountLookup(account);
 
         InstagramBusinessIntegration integration = createIntegration();
 
@@ -147,6 +239,20 @@ class InstagramMetricsServiceTest {
 
         verify(integrationRepository).save(integration);
         verify(socialAccountRepository).save(account);
+    }
+
+    private void stubAccountLookup(SocialAccount account) {
+
+        when(socialAccountRepository.findByIdAndUserId(
+                ACCOUNT_ID,
+                USER_ID
+        )).thenReturn(Optional.of(account));
+
+        when(socialAccountRepository.findByUserIdAndPlatformAndPlatformAccountId(
+                USER_ID,
+                Platform.INSTAGRAM,
+                INSTAGRAM_ACCOUNT_ID
+        )).thenReturn(Optional.of(account));
     }
 
     private SocialAccount createAccount() {

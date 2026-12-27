@@ -90,6 +90,38 @@ class AdminUserManagementIntegrationTests {
     }
 
     @Test
+    void lastActiveAdministratorShouldNotBeDemoted() {
+
+        User admin = createUser(
+                "last-admin-demotion@example.com",
+                "ADMIN"
+        );
+
+        User savedAdmin = userRepository.saveAndFlush(admin);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> userService.updateUserRole(
+                        savedAdmin.getId(),
+                        "USER",
+                        "operator@example.com"
+                )
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+
+        User unchangedAdmin = userRepository.findById(savedAdmin.getId())
+                .orElseThrow();
+
+        assertEquals("ADMIN", unchangedAdmin.getRole());
+
+        assertTrue(
+                adminActivityLogRepository.findAll().isEmpty(),
+                "Rejected demotion must not create an activity log"
+        );
+    }
+
+    @Test
     void lastActiveAdministratorShouldNotBeDeactivated() {
 
         User admin = createUser(

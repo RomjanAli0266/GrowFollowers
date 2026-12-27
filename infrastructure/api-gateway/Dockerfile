@@ -14,12 +14,25 @@ COPY src ./src
 
 RUN ./mvnw clean package -DskipTests
 
+
 FROM eclipse-temurin:21-jre
 
 WORKDIR /app
 
-COPY --from=build /app/target/*.jar app.jar
+# Create a dedicated non-root application user
+RUN groupadd --system spring \
+    && useradd --system \
+       --gid spring \
+       --home-dir /app \
+       --shell /usr/sbin/nologin \
+       spring
+
+# Copy application JAR with correct ownership
+COPY --from=build --chown=spring:spring /app/target/*.jar app.jar
 
 EXPOSE 8090
+
+# Run Spring Boot without root privileges
+USER spring:spring
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

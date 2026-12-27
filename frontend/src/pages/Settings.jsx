@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import {
@@ -94,12 +93,23 @@ function Settings() {
   );
 
   // Backend notification preferences
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [goalCompletionEnabled, setGoalCompletionEnabled] = useState(true);
-  const [notificationLoading, setNotificationLoading] = useState(true);
-  const [notificationSaving, setNotificationSaving] = useState(false);
-  const [notificationMessage, setNotificationMessage] = useState("");
-  const [notificationError, setNotificationError] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] =
+    useState(true);
+
+  const [goalCompletionEnabled, setGoalCompletionEnabled] =
+    useState(true);
+
+  const [notificationLoading, setNotificationLoading] =
+    useState(true);
+
+  const [notificationSaving, setNotificationSaving] =
+    useState(false);
+
+  const [notificationMessage, setNotificationMessage] =
+    useState("");
+
+  const [notificationError, setNotificationError] =
+    useState(false);
 
   const [saved, setSaved] = useState(true);
 
@@ -132,7 +142,10 @@ function Settings() {
 
         setProfileError(true);
         setProfileMessage(
-          getErrorMessage(error, "Unable to load your profile.")
+          getErrorMessage(
+            error,
+            "Unable to load your profile."
+          )
         );
       } finally {
         if (active) {
@@ -161,13 +174,18 @@ function Settings() {
         setReferralCode(data.referralCode || "");
 
         if (!data.referralCode) {
-          setReferralError("Referral code was not returned.");
+          setReferralError(
+            "Referral code was not returned."
+          );
         }
       } catch (error) {
         if (!active) return;
 
         setReferralError(
-          getErrorMessage(error, "Unable to load referral code.")
+          getErrorMessage(
+            error,
+            "Unable to load referral code."
+          )
         );
       } finally {
         if (active) {
@@ -183,13 +201,14 @@ function Settings() {
     };
   }, []);
 
-  // Load notification preferences from backend
+  // Load notification preferences
   useEffect(() => {
     let active = true;
 
     const loadNotificationPreferences = async () => {
       try {
-        const preferences = await getNotificationPreferences();
+        const preferences =
+          await getNotificationPreferences();
 
         if (!active) return;
 
@@ -202,7 +221,6 @@ function Settings() {
         setNotificationsEnabled(masterEnabled);
         setGoalCompletionEnabled(goalEnabled);
 
-        // Keep the existing notification UI preference synchronized.
         localStorage.setItem(
           "growfollowers_notifications",
           JSON.stringify(masterEnabled)
@@ -211,6 +229,7 @@ function Settings() {
         if (!active) return;
 
         setNotificationError(true);
+
         setNotificationMessage(
           getErrorMessage(
             error,
@@ -235,18 +254,19 @@ function Settings() {
   const copyToClipboard = async (value, message) => {
     try {
       await navigator.clipboard.writeText(value);
+
       setReferralMessage(message);
       setReferralError("");
     } catch {
       setReferralMessage("");
-      setReferralError(
-        "Unable to copy. Please copy the text manually."
-      );
+      setReferralError(t("copyError"));
     }
   };
 
   const referralLink = referralCode
-    ? `${window.location.origin}/?ref=${encodeURIComponent(referralCode)}`
+    ? `${window.location.origin}/?ref=${encodeURIComponent(
+        referralCode
+      )}`
     : "";
 
   // Handle profile changes
@@ -278,7 +298,9 @@ function Settings() {
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setProfileError(true);
-      setProfileMessage("Please enter a valid email address.");
+      setProfileMessage(
+        "Please enter a valid email address."
+      );
       return;
     }
 
@@ -302,7 +324,10 @@ function Settings() {
         role: updatedProfile.role,
       };
 
-      localStorage.setItem("user", JSON.stringify(updatedUser));
+      localStorage.setItem(
+        "user",
+        JSON.stringify(updatedUser)
+      );
 
       setProfile({
         fullName: updatedProfile.fullName,
@@ -324,15 +349,21 @@ function Settings() {
       }
 
       setOriginalEmail(
-        (updatedProfile.email || "").trim().toLowerCase()
+        (updatedProfile.email || "")
+          .trim()
+          .toLowerCase()
       );
 
       setProfileError(false);
       setProfileMessage(t("profileUpdated"));
     } catch (error) {
       setProfileError(true);
+
       setProfileMessage(
-        getErrorMessage(error, "Unable to update your profile.")
+        getErrorMessage(
+          error,
+          "Unable to update your profile."
+        )
       );
     } finally {
       setProfileSaving(false);
@@ -364,15 +395,19 @@ function Settings() {
     }
 
     if (
-      passwordData.newPassword !== passwordData.confirmPassword
+      passwordData.newPassword !==
+      passwordData.confirmPassword
     ) {
       setPasswordError(true);
-      setPasswordMessage("New passwords do not match.");
+      setPasswordMessage(
+        "New passwords do not match."
+      );
       return;
     }
 
     if (
-      passwordData.currentPassword === passwordData.newPassword
+      passwordData.currentPassword ===
+      passwordData.newPassword
     ) {
       setPasswordError(true);
       setPasswordMessage(
@@ -401,8 +436,12 @@ function Settings() {
       });
     } catch (error) {
       setPasswordError(true);
+
       setPasswordMessage(
-        getErrorMessage(error, "Unable to change your password.")
+        getErrorMessage(
+          error,
+          "Unable to change your password."
+        )
       );
     } finally {
       setPasswordSaving(false);
@@ -416,7 +455,9 @@ function Settings() {
     setLanguage(selectedLanguage);
 
     try {
-      await i18n.changeLanguage(languageCodes[selectedLanguage]);
+      await i18n.changeLanguage(
+        languageCodes[selectedLanguage]
+      );
 
       localStorage.setItem(
         "growfollowers_language_code",
@@ -445,16 +486,19 @@ function Settings() {
     setNotificationError(false);
 
     try {
-      const preferences = await updateNotificationPreferences({
-        notificationsEnabled: nextNotificationsEnabled,
-        goalCompletionEnabled: nextGoalCompletionEnabled,
-      });
+      const preferences =
+        await updateNotificationPreferences({
+          notificationsEnabled: nextNotificationsEnabled,
+          goalCompletionEnabled: nextGoalCompletionEnabled,
+        });
 
       const masterEnabled =
-        preferences.notificationsEnabled ?? nextNotificationsEnabled;
+        preferences.notificationsEnabled ??
+        nextNotificationsEnabled;
 
       const goalEnabled =
-        preferences.goalCompletionEnabled ?? nextGoalCompletionEnabled;
+        preferences.goalCompletionEnabled ??
+        nextGoalCompletionEnabled;
 
       setNotificationsEnabled(masterEnabled);
       setGoalCompletionEnabled(goalEnabled);
@@ -464,16 +508,21 @@ function Settings() {
         JSON.stringify(masterEnabled)
       );
 
-      setNotificationMessage("Notification preferences saved.");
+      setNotificationMessage(
+        t("notificationPreferencesSaved")
+      );
+
       setSaved(true);
     } catch (error) {
       setNotificationError(true);
+
       setNotificationMessage(
         getErrorMessage(
           error,
-          "Unable to save notification preferences."
+          t("savePreferencesError")
         )
       );
+
       setSaved(false);
     } finally {
       setNotificationSaving(false);
@@ -505,7 +554,11 @@ function Settings() {
     try {
       await i18n.changeLanguage("en");
 
-      localStorage.setItem("growfollowers_language_code", "en");
+      localStorage.setItem(
+        "growfollowers_language_code",
+        "en"
+      );
+
       localStorage.setItem(
         "growfollowers_language",
         JSON.stringify("English")
@@ -525,7 +578,7 @@ function Settings() {
     <div className="settings-page">
       <header>
         <h1>{t("settings")}</h1>
-        <p>{t("manageAccounts")}</p>
+        <p>{t("settingsDescription")}</p>
       </header>
 
       {/* Profile Settings */}
@@ -538,10 +591,12 @@ function Settings() {
         <p>{t("accountInformation")}</p>
 
         {profileLoading ? (
-          <p>Loading profile...</p>
+          <p>{t("loadingProfile")}</p>
         ) : (
           <form onSubmit={handleProfileSubmit}>
-            <label htmlFor="profile-full-name">Full name</label>
+            <label htmlFor="profile-full-name">
+              {t("fullName")}
+            </label>
 
             <input
               id="profile-full-name"
@@ -555,7 +610,9 @@ function Settings() {
               autoComplete="name"
             />
 
-            <label htmlFor="profile-email">Email address</label>
+            <label htmlFor="profile-email">
+              {t("emailAddress")}
+            </label>
 
             <input
               id="profile-email"
@@ -568,16 +625,23 @@ function Settings() {
               autoComplete="email"
             />
 
-            <button type="submit" disabled={profileSaving}>
+            <button
+              type="submit"
+              disabled={profileSaving}
+            >
               <Save size={16} />
-              {profileSaving ? t("saving") : t("saveProfile")}
+              {profileSaving
+                ? t("saving")
+                : t("saveProfile")}
             </button>
 
             {profileMessage && (
               <p
                 role="status"
                 style={{
-                  color: profileError ? "#f87171" : "#4ade80",
+                  color: profileError
+                    ? "#f87171"
+                    : "#4ade80",
                 }}
               >
                 {profileMessage}
@@ -591,23 +655,22 @@ function Settings() {
       <section className="settings-section referral-section">
         <h2>
           <Gift size={20} />
-          My Referral Program
+          {t("myReferralProgram")}
         </h2>
 
-        <p>
-          Invite friends, creators, and businesses to GrowFollowers
-          using your personal referral link.
-        </p>
+        <p>{t("referralDescription")}</p>
 
         {referralLoading ? (
-          <p>Loading your referral code...</p>
+          <p>{t("loadingReferral")}</p>
         ) : referralError && !referralCode ? (
           <p role="alert" style={{ color: "#f87171" }}>
             {referralError}
           </p>
         ) : (
           <>
-            <label htmlFor="referral-code">Your referral code</label>
+            <label htmlFor="referral-code">
+              {t("referralCode")}
+            </label>
 
             <div className="referral-control">
               <input
@@ -622,17 +685,17 @@ function Settings() {
                 onClick={() =>
                   copyToClipboard(
                     referralCode,
-                    "Referral code copied!"
+                    t("referralCodeCopied")
                   )
                 }
               >
                 <Copy size={16} />
-                Copy code
+                {t("copyCode")}
               </button>
             </div>
 
             <label htmlFor="referral-link">
-              Your referral link
+              {t("referralLink")}
             </label>
 
             <div className="referral-control">
@@ -648,30 +711,35 @@ function Settings() {
                 onClick={() =>
                   copyToClipboard(
                     referralLink,
-                    "Referral link copied!"
+                    t("referralLinkCopied")
                   )
                 }
               >
                 <Share2 size={16} />
-                Copy link
+                {t("copyLink")}
               </button>
             </div>
 
             <p className="referral-help">
-              Anyone who registers using this link will be
-              attributed to your account.
+              {t("referralAttributed")}
             </p>
           </>
         )}
 
         {referralMessage && (
-          <p role="status" style={{ color: "#4ade80" }}>
+          <p
+            role="status"
+            style={{ color: "#4ade80" }}
+          >
             {referralMessage}
           </p>
         )}
 
         {referralError && referralCode && (
-          <p role="alert" style={{ color: "#f87171" }}>
+          <p
+            role="alert"
+            style={{ color: "#f87171" }}
+          >
             {referralError}
           </p>
         )}
@@ -699,7 +767,9 @@ function Settings() {
             required
           />
 
-          <label htmlFor="new-password">{t("newPassword")}</label>
+          <label htmlFor="new-password">
+            {t("newPassword")}
+          </label>
 
           <input
             id="new-password"
@@ -727,16 +797,23 @@ function Settings() {
             required
           />
 
-          <button type="submit" disabled={passwordSaving}>
+          <button
+            type="submit"
+            disabled={passwordSaving}
+          >
             <Lock size={16} />
-            {passwordSaving ? t("changing") : t("changePassword")}
+            {passwordSaving
+              ? t("changing")
+              : t("changePassword")}
           </button>
 
           {passwordMessage && (
             <p
               role="status"
               style={{
-                color: passwordError ? "#f87171" : "#4ade80",
+                color: passwordError
+                  ? "#f87171"
+                  : "#4ade80",
               }}
             >
               {passwordMessage}
@@ -752,7 +829,9 @@ function Settings() {
           {t("language")}
         </h2>
 
-        <label htmlFor="language">{t("selectLanguage")}</label>
+        <label htmlFor="language">
+          {t("selectLanguage")}
+        </label>
 
         <select
           id="language"
@@ -773,7 +852,7 @@ function Settings() {
         </h2>
 
         {notificationLoading ? (
-          <p>Loading notification preferences...</p>
+          <p>{t("loadingNotificationPreferences")}</p>
         ) : (
           <>
             <label htmlFor="notifications">
@@ -788,10 +867,7 @@ function Settings() {
               {t("enableNotifications")}
             </label>
 
-            <p>
-              Control whether GrowFollowers can create and show
-              notifications for your account.
-            </p>
+            <p>{t("notificationDescription")}</p>
 
             <label htmlFor="goal-completion-notifications">
               <input
@@ -800,20 +876,18 @@ function Settings() {
                 checked={goalCompletionEnabled}
                 onChange={handleGoalCompletionChange}
                 disabled={
-                  !notificationsEnabled || notificationSaving
+                  !notificationsEnabled ||
+                  notificationSaving
                 }
               />
 
-              Goal completion alerts
+              {t("goalCompletionAlerts")}
             </label>
 
-            <p>
-              Receive a notification when a growth goal reaches
-              its target.
-            </p>
+            <p>{t("goalCompletionDescription")}</p>
 
             {notificationSaving && (
-              <p>Saving notification preferences...</p>
+              <p>{t("savingNotificationPreferences")}</p>
             )}
 
             {notificationMessage && (
@@ -837,13 +911,17 @@ function Settings() {
         <h2>{t("preferences")}</h2>
 
         <p aria-live="polite">
-          {saved ? t("saved") : "Unable to save preferences."}
+          {saved
+            ? t("saved")
+            : t("unableToSavePreferences")}
         </p>
 
         <button
           type="button"
           onClick={handleReset}
-          disabled={notificationLoading || notificationSaving}
+          disabled={
+            notificationLoading || notificationSaving
+          }
         >
           <RotateCcw size={16} />
           {t("resetDefault")}

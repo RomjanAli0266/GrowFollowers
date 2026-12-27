@@ -1,4 +1,3 @@
-
 package com.growfollowers.analytics.security;
 
 import com.growfollowers.analytics.client.InternalUserRoleClient;
@@ -71,10 +70,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        Long userId = claims.get("userId", Long.class);
-        String email = claims.getSubject();
+        Long userId;
+        String email;
 
-        if (userId == null || email == null) {
+        try {
+            userId = claims.get("userId", Long.class);
+            email = claims.getSubject();
+        } catch (Exception exception) {
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Invalid token claims"
+            );
+            return;
+        }
+
+        if (userId == null || userId <= 0
+                || email == null || email.isBlank()) {
             response.sendError(
                     HttpServletResponse.SC_UNAUTHORIZED,
                     "Invalid token claims"
@@ -96,8 +107,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
+        if (userState == null) {
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Unable to verify user account"
+            );
+            return;
+        }
+
         if (!Boolean.TRUE.equals(userState.active())) {
-            SecurityContextHolder.clearContext();
             response.sendError(
                     HttpServletResponse.SC_UNAUTHORIZED,
                     "Account is inactive"
@@ -105,7 +123,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        String currentRole = userState.role().toUpperCase(Locale.ROOT);
+        String role = userState.role();
+
+        if (role == null || role.isBlank()) {
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Invalid user role"
+            );
+            return;
+        }
+
+        String currentRole = role.toUpperCase(Locale.ROOT);
 
         if (!"ADMIN".equals(currentRole)
                 && !"USER".equals(currentRole)) {

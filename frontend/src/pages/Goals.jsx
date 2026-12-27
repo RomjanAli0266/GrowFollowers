@@ -9,6 +9,7 @@ import {
   Save,
   X,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import "./Goals.css";
 import {
@@ -28,6 +29,8 @@ const emptyForm = {
 };
 
 function Goals() {
+  const { t } = useTranslation();
+
   const [goals, setGoals] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -63,12 +66,12 @@ function Goals() {
       }
 
       setError(
-        err.response?.data?.message || "Unable to load growth goals."
+        err.response?.data?.message || t("goalsLoadError")
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadData();
@@ -131,8 +134,8 @@ function Goals() {
       setError(
         err.response?.data?.message ||
           (editingGoalId !== null
-            ? "Unable to update the growth goal."
-            : "Unable to create the growth goal.")
+            ? t("goalsUpdateError")
+            : t("goalsCreateError"))
       );
     } finally {
       setSaving(false);
@@ -141,7 +144,7 @@ function Goals() {
 
   const handleDelete = async (goalId) => {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this goal?"
+      t("goalsDeleteConfirmation")
     );
 
     if (!confirmed) return;
@@ -158,7 +161,7 @@ function Goals() {
       }
     } catch (err) {
       setError(
-        err.response?.data?.message || "Unable to delete the goal."
+        err.response?.data?.message || t("goalsDeleteError")
       );
     }
   };
@@ -166,12 +169,19 @@ function Goals() {
   const formatNumber = (value) =>
     value == null ? "—" : Number(value).toLocaleString("en-IN");
 
+  const getStatusLabel = (status) => {
+    if (status === "ACTIVE") return t("goalsActive");
+    if (status === "COMPLETED") return t("goalsCompleted");
+    if (status === "PAUSED") return t("goalsPaused");
+    return status || "";
+  };
+
   return (
     <main className="goals-main">
       <header className="goals-header">
         <div>
-          <h1>Growth Goals</h1>
-          <p>Set follower targets and track your social media growth.</p>
+          <h1>{t("goalsTitle")}</h1>
+          <p>{t("goalsDescription")}</p>
         </div>
 
         <button
@@ -181,7 +191,7 @@ function Goals() {
           disabled={loading}
         >
           <RefreshCw size={17} />
-          Refresh
+          {t("refresh")}
         </button>
       </header>
 
@@ -192,19 +202,22 @@ function Goals() {
           <Target size={21} />
           <h2>
             {editingGoalId !== null
-              ? "Edit Growth Goal"
-              : "Create a Growth Goal"}
+              ? t("goalsEditHeading")
+              : t("goalsCreateHeading")}
           </h2>
         </div>
 
         {accounts.length === 0 ? (
           <p className="goals-empty-message">
-            Connect a social media account before creating a growth goal.
+            {t("goalsConnectAccountMessage")}
           </p>
         ) : (
           <form className="goals-form" onSubmit={handleSubmit}>
             <div className="goals-form-group">
-              <label htmlFor="goal-account">Social Account</label>
+              <label htmlFor="goal-account">
+                {t("goalsSocialAccount")}
+              </label>
+
               <select
                 id="goal-account"
                 name="socialAccountId"
@@ -212,7 +225,10 @@ function Goals() {
                 onChange={handleChange}
                 required
               >
-                <option value="">Select an account</option>
+                <option value="">
+                  {t("goalsSelectAccount")}
+                </option>
+
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
                     {account.platform} — @{account.username}
@@ -222,13 +238,16 @@ function Goals() {
             </div>
 
             <div className="goals-form-group">
-              <label htmlFor="goal-title">Goal Title</label>
+              <label htmlFor="goal-title">
+                {t("goalsGoalTitle")}
+              </label>
+
               <input
                 id="goal-title"
                 name="title"
                 type="text"
                 maxLength={100}
-                placeholder="Example: Reach 1,000 followers"
+                placeholder={t("goalsTitlePlaceholder")}
                 value={form.title}
                 onChange={handleChange}
                 required
@@ -236,7 +255,10 @@ function Goals() {
             </div>
 
             <div className="goals-form-group">
-              <label htmlFor="goal-target">Target Followers</label>
+              <label htmlFor="goal-target">
+                {t("goalsTargetFollowers")}
+              </label>
+
               <input
                 id="goal-target"
                 name="targetFollowers"
@@ -250,7 +272,10 @@ function Goals() {
             </div>
 
             <div className="goals-form-group">
-              <label htmlFor="goal-date">Target Date</label>
+              <label htmlFor="goal-date">
+                {t("goalsTargetDate")}
+              </label>
+
               <input
                 id="goal-date"
                 name="targetDate"
@@ -276,11 +301,11 @@ function Goals() {
 
                 {saving
                   ? editingGoalId !== null
-                    ? "Updating..."
-                    : "Creating..."
+                    ? t("goalsUpdating")
+                    : t("goalsCreating")
                   : editingGoalId !== null
-                    ? "Update Goal"
-                    : "Create Goal"}
+                    ? t("goalsUpdateButton")
+                    : t("goalsCreateButton")}
               </button>
 
               {editingGoalId !== null && (
@@ -291,7 +316,7 @@ function Goals() {
                   disabled={saving}
                 >
                   <X size={17} />
-                  Cancel
+                  {t("goalsCancel")}
                 </button>
               )}
             </div>
@@ -302,17 +327,19 @@ function Goals() {
       <section className="goals-list-section">
         <div className="goals-section-heading">
           <Target size={21} />
-          <h2>Your Growth Goals</h2>
+          <h2>{t("goalsYourGoals")}</h2>
           <span className="goals-count">{goals.length}</span>
         </div>
 
         {loading ? (
-          <p className="goals-empty-message">Loading your goals...</p>
+          <p className="goals-empty-message">
+            {t("goalsLoading")}
+          </p>
         ) : goals.length === 0 ? (
           <div className="goals-empty-state">
             <Target size={34} />
-            <h3>No growth goals yet</h3>
-            <p>Create your first goal and start tracking your progress.</p>
+            <h3>{t("goalsNoGoals")}</h3>
+            <p>{t("goalsFirstGoalMessage")}</p>
           </div>
         ) : (
           <div className="goals-grid">
@@ -322,7 +349,7 @@ function Goals() {
                   <div>
                     <h3>{goal.title}</h3>
                     <p>
-                      {goal.platform || "Social account"}
+                      {goal.platform || t("goalsSocialAccount")}
                       {goal.username ? ` · @${goal.username}` : ""}
                     </p>
                   </div>
@@ -332,8 +359,8 @@ function Goals() {
                       type="button"
                       className="goal-edit"
                       onClick={() => handleEdit(goal)}
-                      aria-label={`Edit ${goal.title}`}
-                      title="Edit goal"
+                      aria-label={`${t("goalsEdit")} ${goal.title}`}
+                      title={t("goalsEdit")}
                     >
                       <Pencil size={17} />
                     </button>
@@ -342,8 +369,8 @@ function Goals() {
                       type="button"
                       className="goal-delete"
                       onClick={() => handleDelete(goal.id)}
-                      aria-label={`Delete ${goal.title}`}
-                      title="Delete goal"
+                      aria-label={`${t("goalsDelete")} ${goal.title}`}
+                      title={t("goalsDelete")}
                     >
                       <Trash2 size={17} />
                     </button>
@@ -352,13 +379,17 @@ function Goals() {
 
                 <div className="goal-progress-numbers">
                   <div>
-                    <span>Current followers</span>
-                    <strong>{formatNumber(goal.currentFollowers)}</strong>
+                    <span>{t("goalsCurrentFollowers")}</span>
+                    <strong>
+                      {formatNumber(goal.currentFollowers)}
+                    </strong>
                   </div>
 
                   <div>
-                    <span>Target followers</span>
-                    <strong>{formatNumber(goal.targetFollowers)}</strong>
+                    <span>{t("goalsTargetFollowers")}</span>
+                    <strong>
+                      {formatNumber(goal.targetFollowers)}
+                    </strong>
                   </div>
                 </div>
 
@@ -368,7 +399,10 @@ function Goals() {
                     style={{
                       width: `${Math.min(
                         100,
-                        Math.max(0, Number(goal.progressPercentage) || 0)
+                        Math.max(
+                          0,
+                          Number(goal.progressPercentage) || 0
+                        )
                       )}%`,
                     }}
                   />
@@ -381,17 +415,23 @@ function Goals() {
 
                   <span>
                     {goal.remainingFollowers == null
-                      ? "Progress unavailable"
-                      : `${formatNumber(goal.remainingFollowers)} followers to go`}
+                      ? t("goalsProgressUnavailable")
+                      : t("goalsFollowersRemaining", {
+                          count: formatNumber(goal.remainingFollowers),
+                        })}
                   </span>
                 </div>
 
                 <div className="goal-card-footer">
-                  <span className={`goal-status ${goal.status?.toLowerCase()}`}>
-                    {goal.status}
+                  <span
+                    className={`goal-status ${goal.status?.toLowerCase()}`}
+                  >
+                    {getStatusLabel(goal.status)}
                   </span>
 
-                  <span>Target: {goal.targetDate}</span>
+                  <span>
+                    {t("goalsTargetLabel")}: {goal.targetDate}
+                  </span>
                 </div>
               </article>
             ))}

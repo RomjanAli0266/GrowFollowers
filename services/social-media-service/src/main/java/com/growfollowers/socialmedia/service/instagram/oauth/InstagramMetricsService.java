@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class InstagramMetricsService {
@@ -128,9 +129,38 @@ public class InstagramMetricsService {
             );
         }
 
-        String accessToken = encryptionService.decrypt(
-                integration.getEncryptedAccessToken()
-        );
+        String encryptedToken = integration.getEncryptedAccessToken();
+
+        if (encryptedToken == null || encryptedToken.isBlank()) {
+            markReconnectRequired(integration, account);
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Instagram access token is unavailable. Reconnect your account."
+            );
+        }
+
+        String accessToken;
+
+        try {
+            accessToken = encryptionService.decrypt(encryptedToken);
+        } catch (RuntimeException exception) {
+            markReconnectRequired(integration, account);
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Instagram access token could not be decrypted. Reconnect your account."
+            );
+        }
+
+        if (accessToken == null || accessToken.isBlank()) {
+            markReconnectRequired(integration, account);
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Instagram access token is unavailable. Reconnect your account."
+            );
+        }
 
         String encodedToken = URLEncoder.encode(
                 accessToken,
@@ -193,6 +223,18 @@ public class InstagramMetricsService {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_GATEWAY,
                         "Instagram metrics request failed."
+                );
+            }
+
+            String returnedAccountId = body.path("id").asText();
+
+            if (!Objects.equals(
+                    account.getPlatformAccountId(),
+                    returnedAccountId
+            )) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Meta returned a different Instagram account ID."
                 );
             }
 
