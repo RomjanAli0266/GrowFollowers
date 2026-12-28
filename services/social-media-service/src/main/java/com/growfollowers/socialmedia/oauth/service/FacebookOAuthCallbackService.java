@@ -97,11 +97,33 @@ public class FacebookOAuthCallbackService {
                 pageDiscoveryService.getManagedPages(userAccessToken);
 
         if (pages == null || pages.isEmpty()) {
-            throw new IllegalStateException(
-                    "No Facebook Pages were found for this account. "
-                            + "Verify your Page access and grant the required "
-                            + "Pages permissions."
-            );
+
+            String requestedPageId = stateData.getFacebookPageId();
+
+            if (requestedPageId != null && !requestedPageId.isBlank()) {
+
+                logger.info(
+                        "Automatic Facebook Page discovery returned no Pages. "
+                                + "Trying requested Page ID. userId={}",
+                        userId
+                );
+
+                FacebookPageListResponse.FacebookPage requestedPage =
+                        pageDiscoveryService.getPageById(
+                                requestedPageId,
+                                userAccessToken
+                        );
+
+                pages = new ArrayList<>();
+                pages.add(requestedPage);
+
+            } else {
+                throw new IllegalStateException(
+                        "No Facebook Pages were found for this account. "
+                                + "Verify your Page access and grant the required "
+                                + "Pages permissions."
+                );
+            }
         }
 
         int savedCount = saveDiscoveredPages(userId, pages);

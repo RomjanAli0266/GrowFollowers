@@ -245,14 +245,13 @@ public class FacebookOAuthTokenService {
                                     + graphApiVersion
                                     + "/me/permissions"
                     )
-                    .queryParam("access_token", accessToken)
                     .build()
-                    .encode()
                     .toUriString();
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .header("Accept", "application/json")
+                    .header("Authorization", "Bearer " + accessToken)
                     .GET()
                     .build();
 

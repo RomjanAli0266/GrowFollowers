@@ -1,3 +1,4 @@
+
 package com.growfollowers.socialmedia.service.facebook;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -18,11 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -216,71 +215,20 @@ public class FacebookMetricsService {
             );
         }
 
-        String encodedToken = URLEncoder.encode(
-                accessToken,
-                StandardCharsets.UTF_8
-        );
-
-        String url = "https://graph.facebook.com/"
-                + graphApiVersion
-                + "/"
-                + integration.getPageId()
-                + "?fields=id,name,followers_count,fan_count"
-                + "&access_token="
-                + encodedToken;
-
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("Accept", "application/json")
-                .GET()
-                .build();
-
         try {
-            HttpResponse<String> response = httpClient.send(
-                    request,
-                    HttpResponse.BodyHandlers.ofString()
+            String pageUrl = "https://graph.facebook.com/"
+                    + graphApiVersion
+                    + "/"
+                    + integration.getPageId()
+                    + "?fields=id,name,followers_count,fan_count";
+
+            JsonNode pageBody = sendMetaRequest(
+                    pageUrl,
+                    accessToken,
+                    integration
             );
 
-            JsonNode body = objectMapper.readTree(response.body());
-
-            if (response.statusCode() < 200
-                    || response.statusCode() >= 300) {
-
-                JsonNode error = body.path("error");
-
-                String errorType = error.path("type").asText("");
-                int errorCode = error.path("code").asInt(-1);
-                int errorSubcode = error.path("error_subcode").asInt(-1);
-
-                boolean invalidToken =
-                        "OAuthException".equalsIgnoreCase(errorType)
-                                && (errorCode == 190
-                                || errorSubcode == 458
-                                || errorSubcode == 463
-                                || errorSubcode == 467);
-
-                if (invalidToken) {
-                    markReconnectRequired(integration);
-
-                    throw new ReconnectRequiredException(
-                            HttpStatus.UNAUTHORIZED,
-                            "Facebook access token is invalid. Reconnect your Page."
-                    );
-                }
-
-                logger.warn(
-                        "Facebook metrics request failed: HTTP={}, pageId={}",
-                        response.statusCode(),
-                        integration.getPageId()
-                );
-
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_GATEWAY,
-                        "Facebook metrics request failed."
-                );
-            }
-
-            String returnedPageId = body.path("id").asText();
+            String returnedPageId = pageBody.path("id").asText();
 
             if (!integration.getPageId().equals(returnedPageId)) {
                 throw new ResponseStatusException(
@@ -289,7 +237,37 @@ public class FacebookMetricsService {
                 );
             }
 
-            Long followersCount = readMetric(body, "followers_count");
+            Long followersCount =
+                    readMetric(pageBody, "followers_count");
+
+            if (followersCount == null) {
+                followersCount = readMetric(pageBody, "fan_count");
+            }
+
+            String insightsUrl = "https://graph.facebook.com/"
+                    + graphApiVersion
+                    + "/"
+                    + integration.getPageId()
+                    + "/insights"
+                    + "?metric=page_post_engagements,page_views_total"
+                    + "&period=day";
+
+            JsonNode insightsBody = sendMetaRequest(
+                    insightsUrl,
+                    accessToken,
+                    integration
+            );
+
+
+            Long totalEngagements = readLatestInsightMetric(
+                    insightsBody,
+                    "page_post_engagements"
+            );
+
+            Long totalViews = readLatestInsightMetric(
+                    insightsBody,
+                    "page_views_total"
+            );
 
             Map<String, Long> metrics = new LinkedHashMap<>();
 
@@ -299,7 +277,8 @@ public class FacebookMetricsService {
             metrics.put("totalLikes", null);
             metrics.put("totalComments", null);
             metrics.put("totalShares", null);
-            metrics.put("totalViews", null);
+            metrics.put("totalEngagements", totalEngagements);
+            metrics.put("totalViews", totalViews);
 
             return metrics;
 
@@ -316,9 +295,9 @@ public class FacebookMetricsService {
 
         } catch (Exception exception) {
             logger.error(
-                    "Unable to retrieve Facebook Page metrics for pageId={}",
+                    "Unable to retrieve Facebook Page metrics for pageId={}. ErrorType={}",
                     integration.getPageId(),
-                    exception
+                    exception.getClass().getSimpleName()
             );
 
             throw new ResponseStatusException(
@@ -328,12 +307,107 @@ public class FacebookMetricsService {
         }
     }
 
+    private JsonNode sendMetaRequest(
+            String url,
+            String accessToken,
+            FacebookPageIntegration integration)
+            throws Exception {
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("Accept", "application/json")
+                .header("Authorization", "Bearer " + accessToken)
+                .GET()
+                .build();
+
+        HttpResponse<String> response = httpClient.send(
+                request,
+                HttpResponse.BodyHandlers.ofString()
+        );
+
+        JsonNode body = objectMapper.readTree(response.body());
+
+        if (response.statusCode() < 200
+                || response.statusCode() >= 300) {
+
+            JsonNode error = body.path("error");
+
+            String errorType = error.path("type").asText("");
+            int errorCode = error.path("code").asInt(-1);
+            int errorSubcode = error.path("error_subcode").asInt(-1);
+
+            boolean invalidToken =
+                    "OAuthException".equalsIgnoreCase(errorType)
+                            && (errorCode == 190
+                            || errorSubcode == 458
+                            || errorSubcode == 463
+                            || errorSubcode == 467);
+
+            if (invalidToken) {
+                markReconnectRequired(integration);
+
+                throw new ReconnectRequiredException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Facebook access token is invalid. Reconnect your Page."
+                );
+            }
+
+            logger.warn(
+                    "Facebook metrics request failed: HTTP={}, pageId={}",
+                    response.statusCode(),
+                    integration.getPageId()
+            );
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Facebook metrics request failed."
+            );
+        }
+
+        return body;
+    }
+
     private Long readMetric(JsonNode body, String field) {
         JsonNode value = body.get(field);
 
         return value != null && value.isNumber()
                 ? value.longValue()
                 : null;
+    }
+
+    private Long readLatestInsightMetric(
+            JsonNode body,
+            String metricName) {
+
+        JsonNode data = body.path("data");
+
+        if (!data.isArray()) {
+            return null;
+        }
+
+        for (JsonNode metric : data) {
+
+            if (!metricName.equals(metric.path("name").asText())) {
+                continue;
+            }
+
+            JsonNode values = metric.path("values");
+
+            if (!values.isArray() || values.isEmpty()) {
+                return null;
+            }
+
+            // Meta returns daily values in chronological order.
+            // Use the latest available daily value.
+            JsonNode latestValue =
+                    values.get(values.size() - 1).path("value");
+
+            return latestValue.isNumber()
+                    ? latestValue.longValue()
+                    : null;
+        }
+
+        return null;
     }
 
     public static class ReconnectRequiredException

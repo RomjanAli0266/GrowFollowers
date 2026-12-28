@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import java.time.Instant;
+import org.mockito.ArgumentCaptor;
 
 class FacebookMetricsServiceTest {
 
@@ -84,8 +85,7 @@ class FacebookMetricsServiceTest {
 
         assertEquals(1L, metrics.get("followers"));
 
-        // Current implementation intentionally reads followers_count,
-        // not fan_count.
+        // followers_count takes priority over fan_count.
         assertNull(metrics.get("following"));
         assertNull(metrics.get("totalPosts"));
     }
@@ -109,7 +109,7 @@ class FacebookMetricsServiceTest {
         Map<String, Long> metrics =
                 service.getPageMetrics(USER_ID, ACCOUNT_ID);
 
-        assertNull(metrics.get("followers"));
+        assertEquals(123L, metrics.get("followers"));
     }
 
     @Test
@@ -431,4 +431,113 @@ class FacebookMetricsServiceTest {
                 any(HttpResponse.BodyHandler.class)
         )).thenReturn(response);
     }
+
+    private void mockTwoMetaResponses(
+            int statusCode,
+            String firstBody,
+            String secondBody
+    ) throws Exception {
+
+        @SuppressWarnings("unchecked")
+        HttpResponse<String> firstResponse = mock(HttpResponse.class);
+
+        when(firstResponse.statusCode()).thenReturn(statusCode);
+        when(firstResponse.body()).thenReturn(firstBody);
+
+        @SuppressWarnings("unchecked")
+        HttpResponse<String> secondResponse = mock(HttpResponse.class);
+
+        when(secondResponse.statusCode()).thenReturn(statusCode);
+        when(secondResponse.body()).thenReturn(secondBody);
+
+        when(httpClient.send(
+                any(HttpRequest.class),
+                any(HttpResponse.BodyHandler.class)
+        )).thenReturn(firstResponse, secondResponse);
+    }
+
+    @Test
+    void shouldSendAccessTokenInAuthorizationHeaderAndNotInUrl() throws Exception {
+        mockConnectedAccount();
+
+        mockMetaResponse(200, """
+            {
+                "id": "1471336552737665",
+                "name": "GrowFollowers",
+                "followers_count": 1
+            }
+            """);
+
+        service.getPageMetrics(USER_ID, ACCOUNT_ID);
+
+        ArgumentCaptor<HttpRequest> requestCaptor =
+                ArgumentCaptor.forClass(HttpRequest.class);
+
+        verify(httpClient, times(2)).send(
+                requestCaptor.capture(),
+                any(HttpResponse.BodyHandler.class)
+        );
+
+        for (HttpRequest request : requestCaptor.getAllValues()) {
+
+            assertEquals(
+                    "Bearer test-token",
+                    request.headers()
+                            .firstValue("Authorization")
+                            .orElseThrow()
+            );
+
+            assertFalse(request.uri().toString().contains("test-token"));
+            assertFalse(request.uri().toString().contains("access_token"));
+        }
+
+    }
+
+
+    @Test
+    void shouldReturnEngagementAndViewsFromMetaInsights() throws Exception {
+        mockConnectedAccount();
+
+        mockTwoMetaResponses(
+                200,
+                """
+                {
+                    "id": "1471336552737665",
+                    "name": "GrowFollowers",
+                    "followers_count": 1
+                }
+                """,
+                """
+                {
+                    "data": [
+                        {
+                            "name": "page_post_engagements",
+                            "period": "day",
+                            "values": [
+                                {
+                                    "value": 12
+                                }
+                            ]
+                        },
+                        {
+                            "name": "page_views_total",
+                            "period": "day",
+                            "values": [
+                                {
+                                    "value": 25
+                                }
+                            ]
+                        }
+                    ]
+                }
+                """
+        );
+
+        Map<String, Long> metrics =
+                service.getPageMetrics(USER_ID, ACCOUNT_ID);
+
+        assertEquals(12L, metrics.get("totalEngagements"));
+        assertEquals(25L, metrics.get("totalViews"));
+    }
+
 }

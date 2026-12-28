@@ -8,6 +8,7 @@ public class AnalyticsDashboardResponse {
     private Long totalPlatformsTracked;
     private Long totalFollowers;
     private Long totalLikes;
+    private Long totalEngagements;
     private Long totalViews;
     private String bestPerformingPlatform;
     private Long bestPlatformFollowers;
@@ -18,6 +19,7 @@ public class AnalyticsDashboardResponse {
     public AnalyticsDashboardResponse() {
     }
 
+    // Backward-compatible constructor
     public AnalyticsDashboardResponse(
             Long totalPlatformsTracked,
             Long totalFollowers,
@@ -28,9 +30,34 @@ public class AnalyticsDashboardResponse {
             List<AccountPerformanceResponse> accountPerformances,
             List<PlatformPerformanceResponse> platformPerformances
     ) {
+        this(
+                totalPlatformsTracked,
+                totalFollowers,
+                totalLikes,
+                null,
+                totalViews,
+                bestPerformingPlatform,
+                bestPlatformFollowers,
+                accountPerformances,
+                platformPerformances
+        );
+    }
+
+    public AnalyticsDashboardResponse(
+            Long totalPlatformsTracked,
+            Long totalFollowers,
+            Long totalLikes,
+            Long totalEngagements,
+            Long totalViews,
+            String bestPerformingPlatform,
+            Long bestPlatformFollowers,
+            List<AccountPerformanceResponse> accountPerformances,
+            List<PlatformPerformanceResponse> platformPerformances
+    ) {
         this.totalPlatformsTracked = totalPlatformsTracked;
         this.totalFollowers = totalFollowers;
         this.totalLikes = totalLikes;
+        this.totalEngagements = totalEngagements;
         this.totalViews = totalViews;
         this.bestPerformingPlatform = bestPerformingPlatform;
         this.bestPlatformFollowers = bestPlatformFollowers;
@@ -48,6 +75,10 @@ public class AnalyticsDashboardResponse {
 
     public Long getTotalLikes() {
         return totalLikes;
+    }
+
+    public Long getTotalEngagements() {
+        return totalEngagements;
     }
 
     public Long getTotalViews() {

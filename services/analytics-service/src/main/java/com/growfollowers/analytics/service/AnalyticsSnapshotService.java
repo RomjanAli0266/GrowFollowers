@@ -158,6 +158,7 @@ public class AnalyticsSnapshotService {
                 metrics.getTotalLikes(),
                 metrics.getTotalComments(),
                 metrics.getTotalShares(),
+                metrics.getTotalEngagements(),
                 metrics.getTotalViews()
         );
 
@@ -215,6 +216,7 @@ public class AnalyticsSnapshotService {
                 sumMetric(latest, AnalyticsSnapshot::getTotalLikes),
                 sumMetric(latest, AnalyticsSnapshot::getTotalComments),
                 sumMetric(latest, AnalyticsSnapshot::getTotalShares),
+                sumMetric(latest, AnalyticsSnapshot::getTotalEngagements),
                 sumMetric(latest, AnalyticsSnapshot::getTotalViews),
                 (long) snapshots.size()
         );
@@ -324,6 +326,7 @@ public class AnalyticsSnapshotService {
                     sumMetric(accounts, AnalyticsSnapshot::getTotalLikes),
                     sumMetric(accounts, AnalyticsSnapshot::getTotalComments),
                     sumMetric(accounts, AnalyticsSnapshot::getTotalShares),
+                    sumMetric(accounts, AnalyticsSnapshot::getTotalEngagements),
                     sumMetric(accounts, AnalyticsSnapshot::getTotalViews),
                     latestRecordedAt
             ));
@@ -379,6 +382,7 @@ public class AnalyticsSnapshotService {
                                 snapshot.getPlatform(),
                                 snapshot.getFollowers(),
                                 snapshot.getTotalLikes(),
+                                snapshot.getTotalEngagements(),
                                 snapshot.getTotalViews(),
                                 snapshot.getRecordedAt()
                         ))
@@ -394,6 +398,7 @@ public class AnalyticsSnapshotService {
                                     (long) accounts.size(),
                                     sumMetric(accounts, AnalyticsSnapshot::getFollowers),
                                     sumMetric(accounts, AnalyticsSnapshot::getTotalLikes),
+                                    sumMetric(accounts, AnalyticsSnapshot::getTotalEngagements),
                                     sumMetric(accounts, AnalyticsSnapshot::getTotalViews)
                             );
                         })
@@ -403,6 +408,7 @@ public class AnalyticsSnapshotService {
                 (long) latestByAccount.size(),
                 sumMetric(latest, AnalyticsSnapshot::getFollowers),
                 sumMetric(latest, AnalyticsSnapshot::getTotalLikes),
+                sumMetric(latest, AnalyticsSnapshot::getTotalEngagements),
                 sumMetric(latest, AnalyticsSnapshot::getTotalViews),
                 bestPlatform,
                 bestFollowers,
@@ -514,6 +520,7 @@ public class AnalyticsSnapshotService {
                                 snapshot.getPlatform(),
                                 snapshot.getFollowers(),
                                 snapshot.getTotalLikes(),
+                                snapshot.getTotalEngagements(),
                                 snapshot.getTotalViews(),
                                 snapshot.getRecordedAt()
                         ))

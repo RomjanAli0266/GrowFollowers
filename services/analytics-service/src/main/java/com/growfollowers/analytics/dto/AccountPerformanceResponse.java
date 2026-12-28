@@ -9,6 +9,7 @@ public class AccountPerformanceResponse {
     private String platform;
     private Long followers;
     private Long totalLikes;
+    private Long totalEngagements;
     private Long totalViews;
     private LocalDateTime recordedAt;
 
@@ -23,10 +24,31 @@ public class AccountPerformanceResponse {
             Long totalViews,
             LocalDateTime recordedAt
     ) {
+        this(
+                socialAccountId,
+                platform,
+                followers,
+                totalLikes,
+                null,
+                totalViews,
+                recordedAt
+        );
+    }
+
+    public AccountPerformanceResponse(
+            Long socialAccountId,
+            String platform,
+            Long followers,
+            Long totalLikes,
+            Long totalEngagements,
+            Long totalViews,
+            LocalDateTime recordedAt
+    ) {
         this.socialAccountId = socialAccountId;
         this.platform = platform;
         this.followers = followers;
         this.totalLikes = totalLikes;
+        this.totalEngagements = totalEngagements;
         this.totalViews = totalViews;
         this.recordedAt = recordedAt;
     }
@@ -45,6 +67,10 @@ public class AccountPerformanceResponse {
 
     public Long getTotalLikes() {
         return totalLikes;
+    }
+
+    public Long getTotalEngagements() {
+        return totalEngagements;
     }
 
     public Long getTotalViews() {

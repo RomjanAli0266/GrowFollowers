@@ -56,6 +56,7 @@ function SocialAccounts() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isFacebookLoading, setIsFacebookLoading] = useState(false);
   const [selectedFacebookPage, setSelectedFacebookPage] = useState("");
+  const [facebookPageId, setFacebookPageId] = useState("");
   const [isSelectingFacebookPage, setIsSelectingFacebookPage] =
     useState(false);
 
@@ -326,7 +327,9 @@ function SocialAccounts() {
       setError("");
       setMessage("");
 
-      const authorizationUrl = await connectFacebookOAuth();
+      const authorizationUrl = await connectFacebookOAuth(
+        facebookPageId
+      );
 
       if (!authorizationUrl) {
         throw new Error(t("authorizationUrlMissing"));
@@ -447,6 +450,33 @@ function SocialAccounts() {
           </button>
         </div>
       </header>
+
+            {/* Optional Facebook Page ID */}
+            <section className="social-form-card facebook-page-id-entry">
+              <h2>Facebook Page ID (Optional)</h2>
+              <p>
+                If automatic Page discovery does not work, enter your Facebook
+                Page ID here and then click Connect Facebook.
+              </p>
+
+              <label htmlFor="facebookPageId">
+                Facebook Page ID
+              </label>
+
+              <input
+                id="facebookPageId"
+                type="text"
+                inputMode="numeric"
+                placeholder="Enter your Facebook Page ID"
+                value={facebookPageId}
+                onChange={(event) =>
+                  setFacebookPageId(
+                    event.target.value.replace(/\D/g, "")
+                  )
+                }
+                maxLength={100}
+              />
+            </section>
 
       {/* Facebook connection success banner */}
       {facebookAccount && (

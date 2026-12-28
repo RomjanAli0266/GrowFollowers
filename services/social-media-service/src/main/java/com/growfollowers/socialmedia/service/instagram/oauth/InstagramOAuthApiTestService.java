@@ -232,7 +232,10 @@ public class InstagramOAuthApiTestService {
             );
 
         } catch (Exception e) {
-            log.error("Instagram Insights API error", e);
+            log.error(
+                    "Instagram Insights API error. ErrorType={}",
+                    e.getClass().getSimpleName()
+            );
 
             if (e instanceof IllegalStateException) {
                 throw (IllegalStateException) e;
@@ -319,7 +322,10 @@ public class InstagramOAuthApiTestService {
             throw new IllegalStateException("Instagram Reach request was interrupted.", e);
 
         } catch (Exception e) {
-            log.error("Instagram Reach API error", e);
+            log.error(
+                    "Instagram Reach API error. ErrorType={}",
+                    e.getClass().getSimpleName()
+            );
             throw new IllegalStateException("Unable to retrieve Instagram reach.", e);
         }
     }

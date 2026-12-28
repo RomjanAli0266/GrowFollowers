@@ -53,10 +53,15 @@ export const connectInstagramOAuth = async () => {
   return response.data.authorizationUrl;
 };
 
-// Start Facebook OAuth without manually entering a Page ID
-export const connectFacebookOAuth = async () => {
+// Start Facebook OAuth with an optional Page ID
+export const connectFacebookOAuth = async (facebookPageId = "") => {
   const response = await api.get(
-    "/api/social-accounts/facebook/connect"
+    "/api/social-accounts/facebook/connect",
+    {
+      params: facebookPageId.trim()
+        ? { facebookPageId: facebookPageId.trim() }
+        : {},
+    }
   );
 
   return response.data.authorizationUrl;

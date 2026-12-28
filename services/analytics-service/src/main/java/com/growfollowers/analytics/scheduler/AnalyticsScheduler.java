@@ -212,6 +212,12 @@ public class AnalyticsScheduler {
                             metrics.getTotalShares(),
                             previousIsLive ? previous.getTotalShares() : null
                     ),
+
+                    resolveMetric(
+                            metrics.getTotalEngagements(),
+                            previousIsLive ? previous.getTotalEngagements() : null
+                    ),
+
                     resolveMetric(
                             metrics.getTotalViews(),
                             previousIsLive ? previous.getTotalViews() : null
@@ -248,6 +254,7 @@ public class AnalyticsScheduler {
                 || metrics.getTotalLikes() != null
                 || metrics.getTotalComments() != null
                 || metrics.getTotalShares() != null
+                || metrics.getTotalEngagements() != null
                 || metrics.getTotalViews() != null;
     }
 
@@ -267,6 +274,10 @@ public class AnalyticsScheduler {
                 || Objects.equals(previous.getTotalComments(), current.getTotalComments()))
                 && (current.getTotalShares() == null
                 || Objects.equals(previous.getTotalShares(), current.getTotalShares()))
+
+                && (current.getTotalEngagements() == null
+                || Objects.equals(previous.getTotalEngagements(), current.getTotalEngagements()))
+
                 && (current.getTotalViews() == null
                 || Objects.equals(previous.getTotalViews(), current.getTotalViews()));
     }

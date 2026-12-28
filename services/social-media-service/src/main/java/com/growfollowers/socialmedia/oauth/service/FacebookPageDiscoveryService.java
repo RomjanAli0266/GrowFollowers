@@ -67,8 +67,7 @@ public class FacebookPageDiscoveryService {
                                 "fields",
                                 "id,name,access_token,tasks"
                         )
-                        .queryParam("limit", 100)
-                        .queryParam("access_token", accessToken);
+                        .queryParam("limit", 100);
 
                 if (afterCursor != null) {
                     builder.queryParam("after", afterCursor);
@@ -79,6 +78,7 @@ public class FacebookPageDiscoveryService {
                 HttpRequest request = HttpRequest.newBuilder()
                         .uri(uri)
                         .header("Accept", "application/json")
+                        .header("Authorization", "Bearer " + accessToken)
                         .GET()
                         .build();
 
@@ -181,8 +181,8 @@ public class FacebookPageDiscoveryService {
             }
 
             logger.error(
-                    "Unexpected Facebook Page discovery error.",
-                    exception
+                    "Unexpected Facebook Page discovery error. ErrorType={}",
+                    exception.getClass().getSimpleName()
             );
 
             throw new IllegalStateException(
@@ -222,7 +222,6 @@ public class FacebookPageDiscoveryService {
                             "fields",
                             "id,name,access_token"
                     )
-                    .queryParam("access_token", userAccessToken)
                     .build()
                     .encode()
                     .toUri();
@@ -230,6 +229,7 @@ public class FacebookPageDiscoveryService {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(uri)
                     .header("Accept", "application/json")
+                    .header("Authorization", "Bearer " + userAccessToken)
                     .GET()
                     .build();
 
@@ -306,8 +306,8 @@ public class FacebookPageDiscoveryService {
             }
 
             logger.error(
-                    "Unexpected Facebook direct Page lookup error.",
-                    exception
+                    "Unexpected Facebook direct Page lookup error. ErrorType={}",
+                    exception.getClass().getSimpleName()
             );
 
             throw new IllegalStateException(

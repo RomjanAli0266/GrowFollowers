@@ -37,6 +37,8 @@ public class AnalyticsSnapshot {
 
     private Long totalShares;
 
+    private Long totalEngagements;
+
     private Long totalViews;
 
     @Column(nullable = false)
@@ -45,6 +47,7 @@ public class AnalyticsSnapshot {
     public AnalyticsSnapshot() {
     }
 
+    // Existing constructor preserved for compatibility.
     public AnalyticsSnapshot(
             Long userId,
             Long socialAccountId,
@@ -57,6 +60,35 @@ public class AnalyticsSnapshot {
             Long totalShares,
             Long totalViews) {
 
+        this(
+                userId,
+                socialAccountId,
+                platform,
+                followers,
+                following,
+                totalPosts,
+                totalLikes,
+                totalComments,
+                totalShares,
+                null,
+                totalViews
+        );
+    }
+
+    // New constructor supporting totalEngagements.
+    public AnalyticsSnapshot(
+            Long userId,
+            Long socialAccountId,
+            String platform,
+            Long followers,
+            Long following,
+            Long totalPosts,
+            Long totalLikes,
+            Long totalComments,
+            Long totalShares,
+            Long totalEngagements,
+            Long totalViews) {
+
         this.userId = userId;
         this.socialAccountId = socialAccountId;
         this.platform = platform;
@@ -66,6 +98,7 @@ public class AnalyticsSnapshot {
         this.totalLikes = totalLikes;
         this.totalComments = totalComments;
         this.totalShares = totalShares;
+        this.totalEngagements = totalEngagements;
         this.totalViews = totalViews;
     }
 
@@ -158,6 +191,14 @@ public class AnalyticsSnapshot {
 
     public void setTotalShares(Long totalShares) {
         this.totalShares = totalShares;
+    }
+
+    public Long getTotalEngagements() {
+        return totalEngagements;
+    }
+
+    public void setTotalEngagements(Long totalEngagements) {
+        this.totalEngagements = totalEngagements;
     }
 
     public Long getTotalViews() {

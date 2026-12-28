@@ -521,3 +521,25 @@
     width: 100%;
   }
 }
+
+/* FACEBOOK PAGE ID ENTRY */
+
+.facebook-page-id-entry {
+  max-width: 650px;
+  margin-top: -10px;
+}
+
+.facebook-page-id-entry h2 {
+  margin-bottom: 8px;
+}
+
+.facebook-page-id-entry p {
+  margin: 0 0 14px;
+  color: #9ca3af;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.facebook-page-id-entry input {
+  margin-top: 8px;
+}

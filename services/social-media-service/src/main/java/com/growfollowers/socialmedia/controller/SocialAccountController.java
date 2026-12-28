@@ -105,16 +105,19 @@ public class SocialAccountController {
     // Start Facebook OAuth
     @GetMapping("/facebook/connect")
     public ResponseEntity<Map<String, String>> connectFacebook(
-            @AuthenticationPrincipal Long userId) {
+            @AuthenticationPrincipal Long userId,
+            @RequestParam(required = false) String facebookPageId) {
 
         String authorizationUrl =
-                facebookOAuthService.createAuthorizationUrl(userId, null);
+                facebookOAuthService.createAuthorizationUrl(
+                        userId,
+                        facebookPageId
+                );
 
         return ResponseEntity.ok(
                 Map.of("authorizationUrl", authorizationUrl)
         );
     }
-
     // Facebook OAuth callback
     @GetMapping("/facebook/callback")
     public ResponseEntity<Void> facebookCallback(

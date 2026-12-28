@@ -36,7 +36,7 @@ public class FacebookOAuthService {
 
         String state = stateService.createFacebookState(
                 userId,
-                null
+                facebookPageId
         );
 
         return UriComponentsBuilder

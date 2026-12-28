@@ -18,7 +18,7 @@ import { useTranslation } from "react-i18next";
 import { getAdminActivityLogs } from "../services/adminService";
 import "./AdminActivityLogs.css";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 const EMPTY_FILTERS = {
   actorEmail: "",

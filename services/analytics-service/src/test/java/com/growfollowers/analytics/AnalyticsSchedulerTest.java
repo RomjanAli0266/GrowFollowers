@@ -300,6 +300,77 @@ class AnalyticsSchedulerTest {
         assertEquals("LIVE_API", captor.getValue().getSource());
     }
 
+
+    @Test
+    void savesSnapshotWhenOnlyEngagementMetricIsAvailable() {
+        SocialAccountResponse account = account(ACCOUNT_ID);
+
+        SocialMetrics metrics = new SocialMetrics(
+                null, null, null, null, null, null, 25L, null
+        );
+
+        when(scheduledAnalyticsService.getConnectedAccounts())
+                .thenReturn(List.of(account));
+
+        when(socialMetricsProvider.fetchMetrics(
+                USER_ID, ACCOUNT_ID, "INSTAGRAM"
+        )).thenReturn(metrics);
+
+        when(repository.findFirstByUserIdAndSocialAccountIdOrderByRecordedAtDesc(
+                USER_ID, ACCOUNT_ID
+        )).thenReturn(Optional.empty());
+
+        scheduler.collectAnalytics();
+
+        ArgumentCaptor<AnalyticsSnapshot> captor =
+                ArgumentCaptor.forClass(AnalyticsSnapshot.class);
+
+        verify(repository).save(captor.capture());
+
+        assertEquals(25L, captor.getValue().getTotalEngagements());
+        assertEquals("LIVE_API", captor.getValue().getSource());
+    }
+
+    @Test
+    void savesSnapshotWhenOnlyEngagementMetricHasChanged() {
+        SocialAccountResponse account = account(ACCOUNT_ID);
+
+        AnalyticsSnapshot previous = new AnalyticsSnapshot(
+                USER_ID, ACCOUNT_ID, "INSTAGRAM",
+                414L, 529L, 41L, 100L, 20L, 10L, 10L, 50L
+        );
+
+        previous.setSource("LIVE_API");
+        setRecordedAt(previous, LocalDateTime.now().minusMinutes(30));
+
+        SocialMetrics metrics = new SocialMetrics(
+                414L, 529L, 41L, 100L, 20L, 10L, 11L, 50L
+        );
+
+        when(scheduledAnalyticsService.getConnectedAccounts())
+                .thenReturn(List.of(account));
+
+        when(socialMetricsProvider.fetchMetrics(
+                USER_ID, ACCOUNT_ID, "INSTAGRAM"
+        )).thenReturn(metrics);
+
+        when(repository.findFirstByUserIdAndSocialAccountIdOrderByRecordedAtDesc(
+                USER_ID, ACCOUNT_ID
+        )).thenReturn(Optional.of(previous));
+
+        scheduler.collectAnalytics();
+
+        ArgumentCaptor<AnalyticsSnapshot> captor =
+                ArgumentCaptor.forClass(AnalyticsSnapshot.class);
+
+        verify(repository).save(captor.capture());
+
+        assertEquals(11L, captor.getValue().getTotalEngagements());
+        assertEquals(414L, captor.getValue().getFollowers());
+        assertEquals("LIVE_API", captor.getValue().getSource());
+    }
+
+
     private SocialAccountResponse account(Long accountId) {
         SocialAccountResponse account = mock(SocialAccountResponse.class);
         when(account.getId()).thenReturn(accountId);
