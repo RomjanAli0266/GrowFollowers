@@ -235,6 +235,92 @@ class AnalyticsServiceApplicationTests {
 		assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
 	}
 
+
+	@Test
+	void dashboardPreservesZeroWhenAnotherPlatformMetricIsUnavailable() {
+		Long facebookAccountId = 8L;
+		Long instagramAccountId = 5L;
+
+		mockConnectedAccounts(
+				facebookAccountId,
+				instagramAccountId
+		);
+
+		AnalyticsSnapshot facebook = dashboardSnapshot(
+				facebookAccountId, "FACEBOOK", 1L, 0L, 0L
+		);
+
+		AnalyticsSnapshot instagram = dashboardSnapshot(
+				instagramAccountId, "INSTAGRAM", 417L, null, null
+		);
+
+		when(repository.findByUserIdOrderByRecordedAtDesc(USER_ID))
+				.thenReturn(List.of(facebook, instagram));
+
+		var result = service.getAnalyticsDashboard(USER_ID);
+
+		assertEquals(2L, result.getTotalPlatformsTracked());
+		assertEquals(0L, result.getTotalEngagements());
+		assertEquals(0L, result.getTotalViews());
+
+		assertEquals(0L,
+				result.getAccountPerformances().get(0).getTotalEngagements());
+
+		assertNull(
+				result.getAccountPerformances().get(1).getTotalEngagements()
+		);
+
+		assertEquals(0L,
+				result.getPlatformPerformances().get(0).getTotalEngagements());
+
+		assertNull(
+				result.getPlatformPerformances().get(1).getTotalEngagements()
+		);
+	}
+
+	@Test
+	void dashboardReturnsNullWhenMetricIsUnavailableOnAllPlatforms() {
+		mockConnectedAccounts(8L, 5L);
+
+		AnalyticsSnapshot facebook = dashboardSnapshot(
+				8L, "FACEBOOK", 1L, null, null
+		);
+
+		AnalyticsSnapshot instagram = dashboardSnapshot(
+				5L, "INSTAGRAM", 417L, null, null
+		);
+
+		when(repository.findByUserIdOrderByRecordedAtDesc(USER_ID))
+				.thenReturn(List.of(facebook, instagram));
+
+		var result = service.getAnalyticsDashboard(USER_ID);
+
+		assertNull(result.getTotalEngagements());
+		assertNull(result.getTotalViews());
+	}
+
+	@Test
+	void dashboardSumsAvailableEngagementMetricsAcrossPlatforms() {
+		mockConnectedAccounts(8L, 5L);
+
+		AnalyticsSnapshot facebook = dashboardSnapshot(
+				8L, "FACEBOOK", 1L, 10L, 5L
+		);
+
+		AnalyticsSnapshot instagram = dashboardSnapshot(
+				5L, "INSTAGRAM", 417L, 20L, 15L
+		);
+
+		when(repository.findByUserIdOrderByRecordedAtDesc(USER_ID))
+				.thenReturn(List.of(facebook, instagram));
+
+		var result = service.getAnalyticsDashboard(USER_ID);
+
+		assertEquals(30L, result.getTotalEngagements());
+		assertEquals(20L, result.getTotalViews());
+	}
+
+
 	private void mockConnectedAccount(Long accountId, Long userId) {
 		SocialAccountResponse account =
 				mock(SocialAccountResponse.class);
@@ -245,6 +331,51 @@ class AnalyticsServiceApplicationTests {
 		when(scheduledAnalyticsService.getConnectedAccounts())
 				.thenReturn(List.of(account));
 	}
+
+
+	private void mockConnectedAccounts(Long... accountIds) {
+		List<SocialAccountResponse> accounts =
+				java.util.Arrays.stream(accountIds)
+						.map(accountId -> {
+							SocialAccountResponse account =
+									mock(SocialAccountResponse.class);
+
+							when(account.getId()).thenReturn(accountId);
+							when(account.getUserId()).thenReturn(USER_ID);
+
+							return account;
+						})
+						.toList();
+
+		when(scheduledAnalyticsService.getConnectedAccounts())
+				.thenReturn(accounts);
+	}
+
+	private AnalyticsSnapshot dashboardSnapshot(
+			Long accountId,
+			String platform,
+			Long followers,
+			Long engagements,
+			Long views) {
+
+		AnalyticsSnapshot snapshot = new AnalyticsSnapshot(
+				USER_ID,
+				accountId,
+				platform,
+				followers,
+				null,
+				null,
+				null,
+				null,
+				null,
+				engagements,
+				views
+		);
+
+		snapshot.setSource("LIVE_API");
+		return snapshot;
+	}
+
 
 	private AnalyticsSnapshot snapshot(
 			Long userId,
