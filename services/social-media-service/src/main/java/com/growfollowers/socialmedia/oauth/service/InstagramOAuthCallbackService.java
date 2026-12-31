@@ -25,6 +25,7 @@ public class InstagramOAuthCallbackService {
     private final InstagramTokenEncryptionService encryptionService;
     private final InstagramBusinessIntegrationRepository integrationRepository;
     private final SocialAccountRepository socialAccountRepository;
+    private final InstagramPermissionDiagnosticService permissionDiagnosticService;
 
     public InstagramOAuthCallbackService(
             InstagramOAuthStateService stateService,
@@ -33,7 +34,8 @@ public class InstagramOAuthCallbackService {
             InstagramBusinessAccountService businessAccountService,
             InstagramTokenEncryptionService encryptionService,
             InstagramBusinessIntegrationRepository integrationRepository,
-            SocialAccountRepository socialAccountRepository) {
+            SocialAccountRepository socialAccountRepository,
+            InstagramPermissionDiagnosticService permissionDiagnosticService) {
 
         this.stateService = stateService;
         this.tokenService = tokenService;
@@ -42,6 +44,7 @@ public class InstagramOAuthCallbackService {
         this.encryptionService = encryptionService;
         this.integrationRepository = integrationRepository;
         this.socialAccountRepository = socialAccountRepository;
+        this.permissionDiagnosticService = permissionDiagnosticService;
     }
 
     @Transactional
@@ -62,6 +65,7 @@ public class InstagramOAuthCallbackService {
                 tokenService.exchangeCode(code);
 
         String accessToken = tokenResponse.getAccessToken();
+        permissionDiagnosticService.diagnose(accessToken);
 
         // Retrieve the business portfolio ID.
         InstagramBusinessContextResponse businessContext =

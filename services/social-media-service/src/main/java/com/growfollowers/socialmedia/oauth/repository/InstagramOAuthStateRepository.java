@@ -16,13 +16,11 @@ public interface InstagramOAuthStateRepository
     Optional<InstagramOAuthState> findByStateHash(String stateHash);
 
     @Modifying
-    @Query("""
-            UPDATE InstagramOAuthState s
-            SET s.consumedAt = :now
-            WHERE s.stateHash = :stateHash
-              AND s.expiresAt > :now
-              AND s.consumedAt IS NULL
-            """)
+    @Query("UPDATE InstagramOAuthState s "
+            + "SET s.consumedAt = :now "
+            + "WHERE s.stateHash = :stateHash "
+            + "AND s.expiresAt > :now "
+            + "AND s.consumedAt IS NULL")
     int consumeState(
             @Param("stateHash") String stateHash,
             @Param("now") Instant now
