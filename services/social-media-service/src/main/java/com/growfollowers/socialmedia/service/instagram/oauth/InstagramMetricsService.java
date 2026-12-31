@@ -244,6 +244,22 @@ public class InstagramMetricsService {
             metrics.put("following", readMetric(body, "follows_count"));
             metrics.put("totalPosts", readMetric(body, "media_count"));
 
+// Fetch and merge Instagram account-level insights.
+            try {
+                Map<String, Long> insights = getAccountInsights(
+                        accessToken,
+                        account.getPlatformAccountId()
+                );
+
+                metrics.putAll(insights);
+
+            } catch (ResponseStatusException exception) {
+                logger.warn(
+                        "Instagram insights unavailable. Profile metrics will still be returned. accountId={}",
+                        socialAccountId
+                );
+            }
+
             return metrics;
 
         } catch (InterruptedException exception) {
@@ -261,6 +277,117 @@ public class InstagramMetricsService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
                     "Unable to retrieve Instagram profile metrics."
+            );
+        }
+    }
+
+
+
+    public Map<String, Long> getAccountInsights(
+            String accessToken,
+            String instagramAccountId) {
+
+        long until = Instant.now().getEpochSecond();
+        long since = Instant.now()
+                .minusSeconds(30L * 24 * 60 * 60)
+                .getEpochSecond();
+
+        String metrics = "reach,views,accounts_engaged,total_interactions,likes,comments,shares";
+
+        String url = "https://graph.facebook.com/"
+                + graphApiVersion
+                + "/"
+                + instagramAccountId
+                + "/insights"
+                + "?metric=" + metrics
+                + "&period=day"
+                + "&metric_type=total_value"
+                + "&since=" + since
+                + "&until=" + until
+                + "&access_token="
+                + URLEncoder.encode(accessToken, StandardCharsets.UTF_8);
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("Accept", "application/json")
+                .GET()
+                .build();
+
+        try {
+            HttpResponse<String> response = httpClient.send(
+                    request,
+                    HttpResponse.BodyHandlers.ofString()
+            );
+
+            JsonNode body = objectMapper.readTree(response.body());
+
+            if (response.statusCode() < 200
+                    || response.statusCode() >= 300) {
+
+                logger.warn(
+                        "Instagram account insights failed: HTTP={}, response={}",
+                        response.statusCode(),
+                        response.body()
+                );
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Unable to retrieve Instagram account insights."
+                );
+            }
+
+            Map<String, Long> insights = new LinkedHashMap<>();
+
+            JsonNode data = body.path("data");
+
+            if (data.isArray()) {
+                for (JsonNode metric : data) {
+
+                    String name = metric.path("name").asText();
+
+                    JsonNode value = metric.path("total_value")
+                            .path("value");
+
+                    if (value.isNumber()) {
+                        insights.put(name, value.longValue());
+                    } else {
+                        JsonNode values = metric.path("values");
+
+                        if (values.isArray() && !values.isEmpty()) {
+                            JsonNode latestValue = values
+                                    .get(values.size() - 1)
+                                    .path("value");
+
+                            if (latestValue.isNumber()) {
+                                insights.put(name, latestValue.longValue());
+                            }
+                        }
+                    }
+                }
+            }
+
+            logger.info(
+                    "Instagram account insights retrieved successfully. Values={}",
+                    insights
+            );
+
+            return insights;
+
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Instagram insights request was interrupted."
+            );
+
+        } catch (ResponseStatusException exception) {
+            throw exception;
+
+        } catch (Exception exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Unable to retrieve Instagram account insights."
             );
         }
     }

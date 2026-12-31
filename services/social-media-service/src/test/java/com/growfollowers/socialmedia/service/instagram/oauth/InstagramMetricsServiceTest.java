@@ -241,6 +241,133 @@ class InstagramMetricsServiceTest {
         verify(socialAccountRepository).save(account);
     }
 
+    @Test
+    void shouldParseThirtyDayAccountInsightsSuccessfully() throws Exception {
+
+        @SuppressWarnings("unchecked")
+        HttpResponse<String> response = mock(HttpResponse.class);
+
+        when(response.statusCode()).thenReturn(200);
+
+        when(response.body()).thenReturn("""
+            {
+                "data": [
+                    {
+                        "name": "likes",
+                        "period": "day",
+                        "total_value": {"value": 11}
+                    },
+                    {
+                        "name": "comments",
+                        "period": "day",
+                        "total_value": {"value": 4}
+                    },
+                    {
+                        "name": "shares",
+                        "period": "day",
+                        "total_value": {"value": 2}
+                    },
+                    {
+                        "name": "views",
+                        "period": "day",
+                        "total_value": {"value": 227}
+                    }
+                ]
+            }
+            """);
+
+        when(httpClient.send(
+                any(java.net.http.HttpRequest.class),
+                any(HttpResponse.BodyHandler.class)
+        )).thenReturn(response);
+
+        var result = service.getAccountInsights(
+                "mock-access-token",
+                INSTAGRAM_ACCOUNT_ID
+        );
+
+        assertEquals(11L, result.get("likes"));
+        assertEquals(4L, result.get("comments"));
+        assertEquals(2L, result.get("shares"));
+        assertEquals(227L, result.get("views"));
+    }
+
+    @Test
+    void shouldIncludeThirtyDayDateRangeAndRequiredParameters()
+            throws Exception {
+
+        @SuppressWarnings("unchecked")
+        HttpResponse<String> response = mock(HttpResponse.class);
+
+        when(response.statusCode()).thenReturn(200);
+        when(response.body()).thenReturn("{\"data\":[]}");
+
+        when(httpClient.send(
+                any(java.net.http.HttpRequest.class),
+                any(HttpResponse.BodyHandler.class)
+        )).thenReturn(response);
+
+        service.getAccountInsights(
+                "mock-access-token",
+                INSTAGRAM_ACCOUNT_ID
+        );
+
+        var requestCaptor =
+                org.mockito.ArgumentCaptor.forClass(
+                        java.net.http.HttpRequest.class
+                );
+
+        verify(httpClient).send(
+                requestCaptor.capture(),
+                any(HttpResponse.BodyHandler.class)
+        );
+
+        String query = requestCaptor.getValue()
+                .uri()
+                .getRawQuery();
+
+        assertTrue(query.contains("period=day"));
+        assertTrue(query.contains("metric_type=total_value"));
+        assertTrue(query.contains("since="));
+        assertTrue(query.contains("until="));
+        assertTrue(query.contains("likes"));
+        assertTrue(query.contains("comments"));
+        assertTrue(query.contains("shares"));
+        assertTrue(query.contains("views"));
+    }
+
+    @Test
+    void shouldReturnBadGatewayWhenInsightsRequestFails()
+            throws Exception {
+
+        @SuppressWarnings("unchecked")
+        HttpResponse<String> response = mock(HttpResponse.class);
+
+        when(response.statusCode()).thenReturn(400);
+        when(response.body()).thenReturn("""
+            {
+                "error": {
+                    "message": "Invalid insights request"
+                }
+            }
+            """);
+
+        when(httpClient.send(
+                any(java.net.http.HttpRequest.class),
+                any(HttpResponse.BodyHandler.class)
+        )).thenReturn(response);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.getAccountInsights(
+                        "mock-access-token",
+                        INSTAGRAM_ACCOUNT_ID
+                )
+        );
+
+        assertEquals(502, exception.getStatusCode().value());
+    }
+
     private void stubAccountLookup(SocialAccount account) {
 
         when(socialAccountRepository.findByIdAndUserId(
