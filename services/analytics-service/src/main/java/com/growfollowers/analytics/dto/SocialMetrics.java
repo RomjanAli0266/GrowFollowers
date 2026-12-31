@@ -11,6 +11,7 @@ public class SocialMetrics {
     private Long totalShares;
     private Long totalEngagements;
     private Long totalViews;
+    private Long reach;
 
     public SocialMetrics() {
     }
@@ -33,11 +34,12 @@ public class SocialMetrics {
                 totalComments,
                 totalShares,
                 null,
-                totalViews
+                totalViews,
+                null
         );
     }
 
-    // New constructor supporting totalEngagements.
+    // Existing constructor supporting totalEngagements.
     public SocialMetrics(
             Long followers,
             Long following,
@@ -48,6 +50,31 @@ public class SocialMetrics {
             Long totalEngagements,
             Long totalViews
     ) {
+        this(
+                followers,
+                following,
+                totalPosts,
+                totalLikes,
+                totalComments,
+                totalShares,
+                totalEngagements,
+                totalViews,
+                null
+        );
+    }
+
+    // New constructor supporting reach.
+    public SocialMetrics(
+            Long followers,
+            Long following,
+            Long totalPosts,
+            Long totalLikes,
+            Long totalComments,
+            Long totalShares,
+            Long totalEngagements,
+            Long totalViews,
+            Long reach
+    ) {
         this.followers = followers;
         this.following = following;
         this.totalPosts = totalPosts;
@@ -56,6 +83,7 @@ public class SocialMetrics {
         this.totalShares = totalShares;
         this.totalEngagements = totalEngagements;
         this.totalViews = totalViews;
+        this.reach = reach;
     }
 
     public Long getFollowers() {
@@ -88,5 +116,9 @@ public class SocialMetrics {
 
     public Long getTotalViews() {
         return totalViews;
+    }
+
+    public Long getReach() {
+        return reach;
     }
 }

@@ -41,6 +41,8 @@ public class AnalyticsSnapshot {
 
     private Long totalViews;
 
+    private Long totalReach;
+
     @Column(nullable = false)
     private LocalDateTime recordedAt;
 
@@ -100,6 +102,38 @@ public class AnalyticsSnapshot {
         this.totalShares = totalShares;
         this.totalEngagements = totalEngagements;
         this.totalViews = totalViews;
+    }
+
+    // New constructor supporting totalReach.
+    public AnalyticsSnapshot(
+            Long userId,
+            Long socialAccountId,
+            String platform,
+            Long followers,
+            Long following,
+            Long totalPosts,
+            Long totalLikes,
+            Long totalComments,
+            Long totalShares,
+            Long totalEngagements,
+            Long totalViews,
+            Long totalReach) {
+
+        this(
+                userId,
+                socialAccountId,
+                platform,
+                followers,
+                following,
+                totalPosts,
+                totalLikes,
+                totalComments,
+                totalShares,
+                totalEngagements,
+                totalViews
+        );
+
+        this.totalReach = totalReach;
     }
 
     @PrePersist
@@ -207,6 +241,14 @@ public class AnalyticsSnapshot {
 
     public void setTotalViews(Long totalViews) {
         this.totalViews = totalViews;
+    }
+
+    public Long getTotalReach() {
+        return totalReach;
+    }
+
+    public void setTotalReach(Long totalReach) {
+        this.totalReach = totalReach;
     }
 
     public LocalDateTime getRecordedAt() {

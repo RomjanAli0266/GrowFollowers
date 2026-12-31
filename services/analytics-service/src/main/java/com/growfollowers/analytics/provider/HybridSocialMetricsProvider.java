@@ -65,7 +65,8 @@ public class HybridSocialMetricsProvider implements SocialMetricsProvider {
                     metrics.get("comments"),
                     metrics.get("shares"),
                     metrics.get("total_interactions"),
-                    metrics.get("views")
+                    metrics.get("views"),
+                    metrics.get("reach")
             );
         }
 

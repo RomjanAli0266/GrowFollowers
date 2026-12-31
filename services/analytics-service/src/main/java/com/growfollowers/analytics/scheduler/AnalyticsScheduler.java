@@ -221,6 +221,10 @@ public class AnalyticsScheduler {
                     resolveMetric(
                             metrics.getTotalViews(),
                             previousIsLive ? previous.getTotalViews() : null
+                    ),
+                    resolveMetric(
+                            metrics.getReach(),
+                            previousIsLive ? previous.getTotalReach() : null
                     )
             );
 
@@ -255,7 +259,8 @@ public class AnalyticsScheduler {
                 || metrics.getTotalComments() != null
                 || metrics.getTotalShares() != null
                 || metrics.getTotalEngagements() != null
-                || metrics.getTotalViews() != null;
+                || metrics.getTotalViews() != null
+                || metrics.getReach() != null;
     }
 
     private boolean metricsUnchanged(
@@ -274,11 +279,11 @@ public class AnalyticsScheduler {
                 || Objects.equals(previous.getTotalComments(), current.getTotalComments()))
                 && (current.getTotalShares() == null
                 || Objects.equals(previous.getTotalShares(), current.getTotalShares()))
-
                 && (current.getTotalEngagements() == null
                 || Objects.equals(previous.getTotalEngagements(), current.getTotalEngagements()))
-
                 && (current.getTotalViews() == null
-                || Objects.equals(previous.getTotalViews(), current.getTotalViews()));
+                || Objects.equals(previous.getTotalViews(), current.getTotalViews()))
+                && (current.getReach() == null
+                || Objects.equals(previous.getTotalReach(), current.getReach()));
     }
 }

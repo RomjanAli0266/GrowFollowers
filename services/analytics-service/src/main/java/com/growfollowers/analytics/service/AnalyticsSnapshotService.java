@@ -159,7 +159,8 @@ public class AnalyticsSnapshotService {
                 metrics.getTotalComments(),
                 metrics.getTotalShares(),
                 metrics.getTotalEngagements(),
-                metrics.getTotalViews()
+                metrics.getTotalViews(),
+                metrics.getReach()
         );
 
         snapshot.setSource(LIVE_API_SOURCE);
@@ -522,6 +523,7 @@ public class AnalyticsSnapshotService {
                                 snapshot.getTotalLikes(),
                                 snapshot.getTotalEngagements(),
                                 snapshot.getTotalViews(),
+                                snapshot.getTotalReach(),
                                 snapshot.getRecordedAt()
                         ))
                         .toList();

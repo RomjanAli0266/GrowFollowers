@@ -11,6 +11,7 @@ public class AnalyticsTrendResponse {
     private Long totalLikes;
     private Long totalEngagements;
     private Long totalViews;
+    private Long totalReach;
     private LocalDateTime recordedAt;
 
     public AnalyticsTrendResponse() {
@@ -54,6 +55,26 @@ public class AnalyticsTrendResponse {
         this.recordedAt = recordedAt;
     }
 
+    public AnalyticsTrendResponse(
+            Long socialAccountId,
+            String platform,
+            Long followers,
+            Long totalLikes,
+            Long totalEngagements,
+            Long totalViews,
+            Long totalReach,
+            LocalDateTime recordedAt
+    ) {
+        this.socialAccountId = socialAccountId;
+        this.platform = platform;
+        this.followers = followers;
+        this.totalLikes = totalLikes;
+        this.totalEngagements = totalEngagements;
+        this.totalViews = totalViews;
+        this.totalReach = totalReach;
+        this.recordedAt = recordedAt;
+    }
+
     public Long getSocialAccountId() {
         return socialAccountId;
     }
@@ -76,6 +97,10 @@ public class AnalyticsTrendResponse {
 
     public Long getTotalViews() {
         return totalViews;
+    }
+
+    public Long getTotalReach() {
+        return totalReach;
     }
 
     public LocalDateTime getRecordedAt() {
