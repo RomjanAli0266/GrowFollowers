@@ -46,16 +46,8 @@ function AdminActivityLogs() {
   const [filterError, setFilterError] = useState("");
 
   const fetchLogs = useCallback(
-    async (page, filters, refresh = false) => {
+    async (page, filters) => {
       try {
-        setError("");
-
-        if (refresh) {
-          setRefreshing(true);
-        } else {
-          setLoading(true);
-        }
-
         const data = await getAdminActivityLogs(
           page,
           PAGE_SIZE,
@@ -66,6 +58,7 @@ function AdminActivityLogs() {
         setCurrentPage(data.number ?? page);
         setTotalPages(data.totalPages || 0);
         setTotalElements(data.totalElements || 0);
+        setError("");
       } catch (err) {
         setError(
           err.response?.data?.message ||
@@ -80,8 +73,36 @@ function AdminActivityLogs() {
   );
 
   useEffect(() => {
-    fetchLogs(0, EMPTY_FILTERS);
-  }, [fetchLogs]);
+    let active = true;
+
+    getAdminActivityLogs(0, PAGE_SIZE, EMPTY_FILTERS)
+      .then((data) => {
+        if (!active) return;
+
+        setLogs(data.content || []);
+        setCurrentPage(data.number ?? 0);
+        setTotalPages(data.totalPages || 0);
+        setTotalElements(data.totalElements || 0);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+
+        setError(
+          err.response?.data?.message ||
+            t("activityLoadError")
+        );
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [t]);
 
   const handleFilterChange = (event) => {
     const { name, value } = event.target;
@@ -120,6 +141,8 @@ function AdminActivityLogs() {
     setAppliedFilters(filters);
     setCurrentPage(0);
     setFilterError("");
+    setError("");
+    setLoading(true);
 
     fetchLogs(0, filters);
   };
@@ -129,6 +152,8 @@ function AdminActivityLogs() {
     setAppliedFilters(EMPTY_FILTERS);
     setCurrentPage(0);
     setFilterError("");
+    setError("");
+    setLoading(true);
 
     fetchLogs(0, EMPTY_FILTERS);
   };
@@ -138,11 +163,17 @@ function AdminActivityLogs() {
       return;
     }
 
+    setLoading(true);
+    setError("");
+
     fetchLogs(newPage, appliedFilters);
   };
 
   const handleRefresh = () => {
-    fetchLogs(currentPage, appliedFilters, true);
+    setRefreshing(true);
+    setError("");
+
+    fetchLogs(currentPage, appliedFilters);
   };
 
   const formatDate = (dateValue) => {
@@ -382,7 +413,11 @@ function AdminActivityLogs() {
           <span>{error}</span>
           <button
             type="button"
-            onClick={() => fetchLogs(currentPage, appliedFilters)}
+            onClick={() => {
+              setLoading(true);
+              setError("");
+              fetchLogs(currentPage, appliedFilters);
+            }}
           >
             {t("activityRetry")}
           </button>

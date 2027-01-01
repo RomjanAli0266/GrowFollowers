@@ -53,9 +53,44 @@ function Notifications() {
     }
   }, [t]);
 
+  // Initial notifications loading
   useEffect(() => {
-    loadNotifications();
-  }, [loadNotifications]);
+    let active = true;
+
+    const loadInitialNotifications = async () => {
+      try {
+        const data = await getNotifications();
+
+        if (active) {
+          setNotifications(Array.isArray(data) ? data : []);
+          setError("");
+        }
+      } catch (err) {
+        if (!active) return;
+
+        if ([401, 403].includes(err.response?.status)) {
+          logoutUser();
+          window.location.href = "/";
+          return;
+        }
+
+        setError(
+          err.response?.data?.message ||
+            t("notificationLoadError")
+        );
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadInitialNotifications();
+
+    return () => {
+      active = false;
+    };
+  }, [t]);
 
   const filteredNotifications = useMemo(() => {
     let result = [...notifications];
@@ -97,7 +132,9 @@ function Notifications() {
       const updated = await markNotificationAsRead(id);
 
       setNotifications((previous) =>
-        previous.map((item) => (item.id === id ? updated : item))
+        previous.map((item) =>
+          item.id === id ? updated : item
+        )
       );
     } catch (err) {
       setError(
@@ -278,7 +315,9 @@ function Notifications() {
                   <button
                     type="button"
                     className="history-delete-button"
-                    onClick={() => handleDelete(notification.id)}
+                    onClick={() =>
+                      handleDelete(notification.id)
+                    }
                     title={t("deleteNotification")}
                     aria-label={t("deleteNotification")}
                   >

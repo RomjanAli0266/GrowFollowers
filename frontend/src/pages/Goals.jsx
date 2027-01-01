@@ -73,9 +73,57 @@ function Goals() {
     }
   }, [t]);
 
+  // Initial data loading
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+
+    const loadInitialData = async () => {
+      try {
+        const [goalData, accountData] = await Promise.all([
+          getGoals(),
+          getSocialAccounts(),
+        ]);
+
+        if (!active) return;
+
+        setGoals(Array.isArray(goalData) ? goalData : []);
+
+        const accountList = Array.isArray(accountData)
+          ? accountData
+          : accountData?.content || [];
+
+        setAccounts(
+          accountList.filter(
+            (account) => account.status === "CONNECTED"
+          )
+        );
+
+        setError("");
+      } catch (err) {
+        if (!active) return;
+
+        if ([401, 403].includes(err.response?.status)) {
+          logoutUser();
+          window.location.href = "/";
+          return;
+        }
+
+        setError(
+          err.response?.data?.message || t("goalsLoadError")
+        );
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadInitialData();
+
+    return () => {
+      active = false;
+    };
+  }, [t]);
 
   const handleChange = (event) => {
     setForm((previous) => ({

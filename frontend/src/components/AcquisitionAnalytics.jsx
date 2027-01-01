@@ -30,9 +30,6 @@ function AcquisitionAnalytics() {
 
   const fetchAnalytics = useCallback(async () => {
     try {
-      setRefreshing(true);
-      setError("");
-
       const [sources, monthly] = await Promise.all([
         getAcquisitionSourceStats(),
         getMonthlyAcquisitionStats(),
@@ -53,9 +50,46 @@ function AcquisitionAnalytics() {
     }
   }, []);
 
-  useEffect(() => {
+  const handleRefresh = () => {
+    setRefreshing(true);
+    setError("");
     fetchAnalytics();
-  }, [fetchAnalytics]);
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    Promise.all([
+      getAcquisitionSourceStats(),
+      getMonthlyAcquisitionStats(),
+    ])
+      .then(([sources, monthly]) => {
+        if (!active) return;
+
+        setSourceStats(Array.isArray(sources) ? sources : []);
+        setMonthlyStats(Array.isArray(monthly) ? monthly : []);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+
+        console.error("Acquisition analytics error:", err);
+
+        setError(
+          err.response?.data?.message ||
+            "Unable to load acquisition analytics."
+        );
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const monthlyGroups = monthlyStats.reduce((groups, item) => {
     const key = `${item.year}-${String(item.month).padStart(2, "0")}`;
@@ -111,7 +145,7 @@ function AcquisitionAnalytics() {
         <button
           type="button"
           className="acquisition-refresh"
-          onClick={fetchAnalytics}
+          onClick={handleRefresh}
           disabled={refreshing}
         >
           <RefreshCw
@@ -125,7 +159,7 @@ function AcquisitionAnalytics() {
       {error && (
         <div className="acquisition-error" role="alert">
           <span>{error}</span>
-          <button type="button" onClick={fetchAnalytics}>
+          <button type="button" onClick={handleRefresh}>
             Retry
           </button>
         </div>

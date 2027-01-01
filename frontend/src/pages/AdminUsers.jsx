@@ -37,10 +37,6 @@ function AdminUsers() {
   const [currentPage, setCurrentPage] = useState(1);
   const [usersPerPage, setUsersPerPage] = useState(5);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, roleFilter, statusFilter, dateFrom, dateTo, usersPerPage]);
-
   const fetchUsers = useCallback(async (isActive = () => true) => {
     try {
       setRefreshing(true);
@@ -67,15 +63,39 @@ function AdminUsers() {
     }
   }, [t]);
 
+  // Initial users loading
   useEffect(() => {
     let active = true;
 
-    fetchUsers(() => active);
+    const loadUsers = async () => {
+      try {
+        const data = await getAllUsers();
+
+        if (active) {
+          setUsers(Array.isArray(data) ? data : []);
+          setError("");
+        }
+      } catch (err) {
+        if (!active) return;
+
+        console.error("Users loading error:", err);
+        setError(
+          err.response?.data?.message || t("adminLoadUsersFailed")
+        );
+      } finally {
+        if (active) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    };
+
+    loadUsers();
 
     return () => {
       active = false;
     };
-  }, [fetchUsers]);
+  }, [t]);
 
   let currentUser = null;
 
@@ -362,7 +382,10 @@ function AdminUsers() {
             type="text"
             placeholder={t("searchUsersPlaceholder")}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setCurrentPage(1);
+            }}
             aria-label={t("adminSearchUsers")}
           />
         </div>
@@ -372,7 +395,10 @@ function AdminUsers() {
 
           <select
             value={roleFilter}
-            onChange={(event) => setRoleFilter(event.target.value)}
+            onChange={(event) => {
+              setRoleFilter(event.target.value);
+              setCurrentPage(1);
+            }}
             aria-label={t("adminFilterByRole")}
           >
             <option value="ALL">{t("adminAllRoles")}</option>
@@ -386,7 +412,10 @@ function AdminUsers() {
 
           <select
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setCurrentPage(1);
+            }}
             aria-label={t("adminFilterByStatus")}
           >
             <option value="ALL">{t("adminAllStatuses")}</option>
@@ -402,7 +431,10 @@ function AdminUsers() {
               type="date"
               value={dateFrom}
               max={dateTo || undefined}
-              onChange={(event) => setDateFrom(event.target.value)}
+              onChange={(event) => {
+                setDateFrom(event.target.value);
+                setCurrentPage(1);
+              }}
               aria-label={t("adminRegistrationDateFrom")}
             />
           </label>
@@ -413,7 +445,10 @@ function AdminUsers() {
               type="date"
               value={dateTo}
               min={dateFrom || undefined}
-              onChange={(event) => setDateTo(event.target.value)}
+              onChange={(event) => {
+                setDateTo(event.target.value);
+                setCurrentPage(1);
+              }}
               aria-label={t("adminRegistrationDateTo")}
             />
           </label>
@@ -424,6 +459,7 @@ function AdminUsers() {
               onClick={() => {
                 setDateFrom("");
                 setDateTo("");
+                setCurrentPage(1);
               }}
             >
               {t("adminClear")}
@@ -622,6 +658,7 @@ function AdminUsers() {
             value={usersPerPage}
             onChange={(event) => {
               setUsersPerPage(Number(event.target.value));
+              setCurrentPage(1);
             }}
           >
             <option value={5}>5</option>

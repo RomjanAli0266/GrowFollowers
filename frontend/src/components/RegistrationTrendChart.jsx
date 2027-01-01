@@ -54,8 +54,44 @@ const RegistrationTrendChart = () => {
   }, [period]);
 
   useEffect(() => {
-    fetchTrends();
-  }, [fetchTrends]);
+    let active = true;
+
+    const loadTrends = async () => {
+      try {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - (period - 1));
+
+        const data = await getRegistrationTrends(
+          formatDate(startDate),
+          formatDate(endDate)
+        );
+
+        if (active) {
+          setTrends(Array.isArray(data) ? data : []);
+          setError("");
+        }
+      } catch (err) {
+        if (!active) return;
+
+        console.error("Failed to load registration trends:", err);
+        setError(
+          err.response?.data?.message ||
+            "Unable to load registration trends."
+        );
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadTrends();
+
+    return () => {
+      active = false;
+    };
+  }, [period]);
 
   useEffect(() => {
     const intervalId = window.setInterval(fetchTrends, 60000);

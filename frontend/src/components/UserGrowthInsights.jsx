@@ -51,12 +51,90 @@ function UserGrowthInsights() {
   }, []);
 
   useEffect(() => {
-    fetchInsights();
+    let active = true;
 
-    const intervalId = window.setInterval(fetchInsights, 60000);
+    const loadInsights = async () => {
+      try {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - 364);
 
-    return () => window.clearInterval(intervalId);
-  }, [fetchInsights]);
+        const data = await getRegistrationTrends(
+          formatDate(startDate),
+          formatDate(endDate)
+        );
+
+        if (active) {
+          setTrends(Array.isArray(data) ? data : []);
+          setError("");
+        }
+      } catch (err) {
+        if (!active) return;
+
+        console.error("User growth insights error:", err);
+        setError(
+          err.response?.data?.message ||
+            "Unable to load user growth insights."
+        );
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadInsights();
+
+    const intervalId = window.setInterval(loadInsights, 60000);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadInsights = async () => {
+      try {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - 364);
+
+        const data = await getRegistrationTrends(
+          formatDate(startDate),
+          formatDate(endDate)
+        );
+
+        if (active) {
+          setTrends(Array.isArray(data) ? data : []);
+          setError("");
+        }
+      } catch (err) {
+        if (!active) return;
+
+        console.error("User growth insights error:", err);
+        setError(
+          err.response?.data?.message ||
+            "Unable to load user growth insights."
+        );
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadInsights();
+
+    const intervalId = window.setInterval(loadInsights, 60000);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, []);
 
   const insights = useMemo(() => {
     const monthlyTotals = {};

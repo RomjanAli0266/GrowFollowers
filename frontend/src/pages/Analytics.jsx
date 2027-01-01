@@ -489,6 +489,7 @@ function Analytics() {
                     }}
                     activeDot={{ r: 7 }}
                   />
+
                 ))}
               </LineChart>
             </ResponsiveContainer>

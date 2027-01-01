@@ -19,7 +19,6 @@ import {
   disconnectSocialAccount,
   connectInstagramOAuth,
   connectFacebookOAuth,
-  getInstagramOAuthProfile,
   getPendingFacebookPages,
   selectFacebookPage,
 } from "../services/socialAccountService";
@@ -49,7 +48,6 @@ function SocialAccounts() {
   const { t } = useTranslation();
 
   const [accounts, setAccounts] = useState([]);
-  const [instagramProfile, setInstagramProfile] = useState(null);
   const [pendingFacebookPages, setPendingFacebookPages] = useState([]);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -89,26 +87,6 @@ function SocialAccounts() {
 
       setAccounts(loadedAccounts);
 
-      const instagramAccount = loadedAccounts.find(
-        (account) =>
-          account.platform === "INSTAGRAM" &&
-          account.status === "CONNECTED"
-      );
-
-      if (instagramAccount) {
-        try {
-          const profile = await getInstagramOAuthProfile(
-            instagramAccount.id
-          );
-
-          setInstagramProfile(profile);
-        } catch (profileError) {
-          console.error("Instagram profile error:", profileError);
-          setInstagramProfile(null);
-        }
-      } else {
-        setInstagramProfile(null);
-      }
     } catch (err) {
       console.error("Social account error:", err);
 
@@ -713,14 +691,6 @@ function SocialAccounts() {
                 </h3>
 
                 <p>@{account.username}</p>
-
-                {account.platform === "INSTAGRAM" &&
-                  instagramProfile &&
-                  instagramProfile.username === account.username && (
-                    <p className="instagram-profile-id">
-                      {t("instagramId")}: {instagramProfile.id}
-                    </p>
-                  )}
 
                 <span className="social-platform-name">
                   {account.platform}

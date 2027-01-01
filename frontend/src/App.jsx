@@ -1,4 +1,6 @@
 
+import { lazy, Suspense } from "react";
+
 import {
   BrowserRouter,
   Routes,
@@ -8,56 +10,98 @@ import {
 
 import Login from "./Login";
 
-import Dashboard from "./pages/Dashboard";
-import SocialAccounts from "./pages/SocialAccounts";
-import Analytics from "./pages/Analytics";
-import Audience from "./pages/Audience";
-import Settings from "./pages/Settings";
-
 import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardLayout from "./layouts/DashboardLayout";
 import AdminRoute from "./components/AdminRoute";
-import AdminDashboard from "./pages/AdminDashboard";
-import AdminUsers from "./pages/AdminUsers";
-import AdminActivityLogs from "./pages/AdminActivityLogs";
-import Goals from "./pages/Goals";
-import Notifications from "./pages/Notifications";
+
+// Lazy-loaded pages
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const SocialAccounts = lazy(() => import("./pages/SocialAccounts"));
+const Analytics = lazy(() => import("./pages/Analytics"));
+const Audience = lazy(() => import("./pages/Audience"));
+const Settings = lazy(() => import("./pages/Settings"));
+
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const AdminUsers = lazy(() => import("./pages/AdminUsers"));
+const AdminActivityLogs = lazy(
+  () => import("./pages/AdminActivityLogs")
+);
+
+const Goals = lazy(() => import("./pages/Goals"));
+const Notifications = lazy(() => import("./pages/Notifications"));
 
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        {/* Public route */}
-        <Route path="/" element={<Login />} />
+      <Suspense
+        fallback={
+          <div className="page-loading" role="status">
+            Loading page...
+          </div>
+        }
+      >
+        <Routes>
+          {/* Public route */}
+          <Route path="/" element={<Login />} />
 
-        {/* Protected routes with shared sidebar */}
-        <Route element={<ProtectedRoute />}>
-          <Route element={<DashboardLayout />}>
+          {/* Protected routes */}
+          <Route element={<ProtectedRoute />}>
+            <Route element={<DashboardLayout />}>
+              {/* Admin-only routes */}
+              <Route element={<AdminRoute />}>
+                <Route
+                  path="/admin"
+                  element={<AdminDashboard />}
+                />
+                <Route
+                  path="/admin/users"
+                  element={<AdminUsers />}
+                />
+                <Route
+                  path="/admin/activity-logs"
+                  element={<AdminActivityLogs />}
+                />
+              </Route>
 
-            {/* Admin-only routes */}
-            <Route element={<AdminRoute />}>
-              <Route path="/admin" element={<AdminDashboard />} />
-              <Route path="/admin/users" element={<AdminUsers />} />
+              {/* User routes */}
               <Route
-                path="/admin/activity-logs"
-                element={<AdminActivityLogs />}
+                path="/dashboard"
+                element={<Dashboard />}
+              />
+              <Route
+                path="/audience"
+                element={<Audience />}
+              />
+              <Route
+                path="/social-accounts"
+                element={<SocialAccounts />}
+              />
+              <Route
+                path="/analytics"
+                element={<Analytics />}
+              />
+              <Route
+                path="/goals"
+                element={<Goals />}
+              />
+              <Route
+                path="/notifications"
+                element={<Notifications />}
+              />
+              <Route
+                path="/settings"
+                element={<Settings />}
               />
             </Route>
-
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/audience" element={<Audience />} />
-            <Route path="/social-accounts" element={<SocialAccounts />} />
-            <Route path="/analytics" element={<Analytics />} />
-            <Route path="/goals" element={<Goals />} />
-            <Route path="/notifications" element={<Notifications />} />
-            <Route path="/settings" element={<Settings />} />
-
           </Route>
-        </Route>
 
-        {/* Unknown routes */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          {/* Unknown routes */}
+          <Route
+            path="*"
+            element={<Navigate to="/" replace />}
+          />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }
