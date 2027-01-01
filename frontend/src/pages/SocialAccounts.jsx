@@ -189,6 +189,39 @@ function SocialAccounts() {
     };
   }, [searchParams, setSearchParams, t]);
 
+  // Handle Instagram OAuth callback query parameters.
+  useEffect(() => {
+    let active = true;
+
+    const instagramStatus = searchParams.get("instagram");
+
+    if (!instagramStatus) {
+      return undefined;
+    }
+
+    Promise.resolve().then(() => {
+      if (!active) return;
+
+      if (instagramStatus === "success") {
+        setMessage(t("instagramAuthorizationSuccess"));
+        setError("");
+        fetchAccounts();
+      } else if (instagramStatus === "error") {
+        setError(t("instagramAuthorizationError"));
+        setMessage("");
+      }
+
+      const updatedParams = new URLSearchParams(searchParams);
+      updatedParams.delete("instagram");
+
+      setSearchParams(updatedParams, { replace: true });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [searchParams, setSearchParams, t, fetchAccounts]);
+
   // Handle form changes.
   const handleChange = (event) => {
     const { name, value } = event.target;
